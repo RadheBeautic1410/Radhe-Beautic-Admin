@@ -166,6 +166,12 @@ model Party {
   normalizedLowerCase String @unique
   name                String
   countOfPiece        Int    @default(0)
+  // 4-digit supplier code printed on barcode labels (src/lib/labelTag.ts).
+  // Unique per supplier, enforced in src/actions/party.ts: a Mongo unique index
+  // would reject the many parties that have no code yet.
+  code                String?
+
+  @@index([code])
 }
 
 model Category {
