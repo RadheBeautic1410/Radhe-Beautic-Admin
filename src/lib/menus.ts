@@ -29,6 +29,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     icon: "📋",
     items: [
       { name: "Upload", href: "/upload", icon: "📤", roles: [ADMIN, UPLOADER] },
+      { name: "Suppliers", href: "/parties", icon: "🏷️", roles: [ADMIN] },
       {
         name: "Catalogue",
         href: "/catalogue",

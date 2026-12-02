@@ -76,6 +76,7 @@ const ADDED_2026_10_22 = "2026-10-22T00:00:00.000Z";
 const ADDED_2026_10_29 = "2026-10-29T00:00:00.000Z";
 const ADDED_2026_11_02 = "2026-11-02T00:00:00.000Z";
 const ADDED_2026_12_03 = "2026-12-03T00:00:00.000Z";
+const ADDED_2026_12_02 = "2026-12-02T00:00:00.000Z";
 const addedAt = (at: string) => (action: ActionDef): ActionDef => ({ ...action, since: at });
 
 export const MODULES: ModuleDef[] = [
@@ -86,6 +87,14 @@ export const MODULES: ModuleDef[] = [
     group: "Products",
     menu: "/upload",
     actions: [view(), create()],
+  },
+  {
+    // Supplier list and the 4-digit codes printed on barcode labels.
+    key: "parties",
+    label: "Suppliers",
+    group: "Products",
+    menu: "/parties",
+    actions: [view(), edit()].map(addedAt(ADDED_2026_12_02)),
   },
   {
     key: "catalogue",
