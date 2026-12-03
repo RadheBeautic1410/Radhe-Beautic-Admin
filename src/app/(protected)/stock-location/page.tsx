@@ -40,8 +40,8 @@ interface Movement {
   code: string;
   size: string;
   quantity: number;
-  fromLocation: StockLocation;
-  toLocation: StockLocation | "CLEARED"; // CLEARED = emptied by a location stock-take
+  fromLocation: StockLocation | "RETURNED"; // RETURNED = a cancelled supplier return put back
+  toLocation: StockLocation | "CLEARED" | "RETURNED"; // CLEARED = stock-take, RETURNED = sent to supplier
   movedBy?: string | null;
   createdAt: string;
 }
@@ -529,9 +529,14 @@ function RecentMovements() {
               </TableCell>
               <TableCell>{m.quantity}</TableCell>
               <TableCell className="whitespace-nowrap">
-                {LOCATION_LABELS[m.fromLocation] || m.fromLocation} →{" "}
+                {m.fromLocation === "RETURNED"
+                  ? "Supplier return (cancelled)"
+                  : LOCATION_LABELS[m.fromLocation] || m.fromLocation}{" "}
+                →{" "}
                 {m.toLocation === "CLEARED"
                   ? "Cleared (stock-take)"
+                  : m.toLocation === "RETURNED"
+                  ? "Returned to supplier"
                   : LOCATION_LABELS[m.toLocation] || m.toLocation}
               </TableCell>
               <TableCell>{m.movedBy || "-"}</TableCell>

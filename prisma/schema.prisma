@@ -1046,6 +1046,46 @@ model VendorPurchase {
   @@index([partyId, date])
 }
 
+// One returned size on a stock return. `location` is where the pieces were taken
+// from (FLOOR_1 / FLOOR_2 / SHOP_316 / GODOWN) and where a cancel puts them back.
+type StockReturnItem {
+  kurtiId  String? @db.ObjectId
+  code     String
+  size     String
+  quantity Int
+  location String
+  // Rate per piece credited by the supplier (defaults to the design's actualPrice).
+  price    Float
+  // The design's party when it was returned, to spot pieces from another supplier.
+  party    String?
+  image    String?
+}
+
+// Stock sent back to a supplier (Party). Saving one takes the pieces out of
+// Kurti.sizes and logs each size in StockMovement with toLocation "RETURNED".
+// Cancelling puts them back where they came from; the record is kept.
+model StockReturn {
+  id              String            @id @default(auto()) @map("_id") @db.ObjectId
+  returnNo        Int               @unique
+  partyId         String?           @db.ObjectId
+  partyName       String
+  reason          String?
+  note            String?
+  items           StockReturnItem[]
+  totalPieces     Int
+  totalAmount     Float
+  // RETURNED | CANCELLED
+  status          String            @default("RETURNED")
+  createdById     String?           @db.ObjectId
+  createdByName   String?
+  createdAt       DateTime          @default(now())
+  cancelledAt     DateTime?
+  cancelledByName String?
+
+  @@index([createdAt])
+  @@index([partyId, createdAt])
+}
+
 // Phone book imported from Google Contacts, sorted into groups (friend, customer,
 // reseller, relative...) for marketing and follow-up. `phoneKey` is the last 10
 // digits of the main number, so +91 / 0 / spaced variants count as one contact.

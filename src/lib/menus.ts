@@ -73,6 +73,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       },
       { name: "Move to Floor", href: "/move-to-floor", icon: "⬇️", roles: [ADMIN, UPLOADER, SELLER] },
       { name: "Vendor Purchases", href: "/vendor-purchases", icon: "🧾", roles: [ADMIN] },
+      { name: "Stock Returns", href: "/stock-returns", icon: "↩️", roles: [ADMIN] },
     ],
   },
   {

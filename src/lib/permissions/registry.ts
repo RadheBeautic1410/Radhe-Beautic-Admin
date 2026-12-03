@@ -75,6 +75,7 @@ const ADDED_2026_10_18 = "2026-10-18T00:00:00.000Z";
 const ADDED_2026_10_22 = "2026-10-22T00:00:00.000Z";
 const ADDED_2026_10_29 = "2026-10-29T00:00:00.000Z";
 const ADDED_2026_11_02 = "2026-11-02T00:00:00.000Z";
+const ADDED_2026_12_03 = "2026-12-03T00:00:00.000Z";
 const addedAt = (at: string) => (action: ActionDef): ActionDef => ({ ...action, since: at });
 
 export const MODULES: ModuleDef[] = [
@@ -214,6 +215,19 @@ export const MODULES: ModuleDef[] = [
     group: "Stock",
     menu: "/vendor-purchases",
     actions: [view(), create(), edit(), del()].map(addedAt(ADDED_2026_10_18)),
+  },
+  {
+    // Pieces sent back to a supplier: scanning them out lowers stock and keeps a record.
+    key: "stockReturns",
+    label: "Stock Returns",
+    group: "Stock",
+    menu: "/stock-returns",
+    actions: [
+      view(),
+      create(),
+      // Cancelling a saved return puts its pieces back where they were taken from.
+      special("cancel", "Cancel a return (stock goes back)", [ADMIN]),
+    ].map(addedAt(ADDED_2026_12_03)),
   },
 
   // ───────── Sales & Orders ─────────
