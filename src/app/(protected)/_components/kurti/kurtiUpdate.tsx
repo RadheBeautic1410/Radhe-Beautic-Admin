@@ -17,7 +17,7 @@ import {
   SLEEVES,
   STITCH_TYPES,
 } from "@/src/lib/constants";
-import axios from "axios";
+import { fetchBarcodePdf, saveBlob } from "@/src/lib/barcodePdf";
 import { Card, CardContent, CardHeader, CardTitle } from "@/src/components/ui/card";
 import { Button } from "@/src/components/ui/button";
 import { Input } from "@/src/components/ui/input";
@@ -285,19 +285,9 @@ const KurtiUpdate: React.FC<KurtiUpdateProps> = ({ data, onKurtiUpdate }) => {
   const handleDownload2 = async () => {
     try {
       setDownloading1(true);
-      const obj = JSON.stringify(sizes);
-      const res = await axios.get(
-        `${process.env.NEXT_PUBLIC_SERVER_URL}/generate-pdf2?data=${obj}&id=${data?.code}`,
-        { responseType: "blob" }
-      );
-      const url = window.URL.createObjectURL(res.data);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${data?.code}_full_stock.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
+      // Full stock in the stored order (not interleaved), as before
+      const blob = await fetchBarcodePdf(data?.code, sizes);
+      saveBlob(blob, `${data?.code}_full_stock.pdf`);
       toast.success("Full stock barcode downloaded!");
     } catch (e: any) {
       console.error(e.message);

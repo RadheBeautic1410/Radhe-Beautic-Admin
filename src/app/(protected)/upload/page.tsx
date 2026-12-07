@@ -1,7 +1,6 @@
 "use client";
 import * as z from "zod";
-import axios from "axios";
-import { interleaveBarcodeRows } from "@/src/lib/barcodePdf";
+import { downloadBarcodePdf } from "@/src/lib/barcodePdf";
 import { Card, CardContent, CardHeader } from "@/src/components/ui/card";
 import { Input } from "@/src/components/ui/input";
 import { CheckIcon, ChevronsUpDownIcon, Loader2, Trash2, Plus } from "lucide-react";
@@ -499,22 +498,10 @@ const BulkUploadPage = () => {
 
   const downloadLabel = async (item: UploadSummaryItem) => {
     // Labels come out round by round (M, L, M, L ...) rather than all M then all L
-    const obj = JSON.stringify(interleaveBarcodeRows(item.sizes));
-    const res = await axios.get(
-      `${process.env.NEXT_PUBLIC_SERVER_URL}/generate-pdf2?data=${obj}&id=${item.code}`,
-      { responseType: "blob" }
-    );
-    const url = window.URL.createObjectURL(res.data);
-    const a = document.createElement("a");
-    a.href = url;
     const namePart = [item.code, safeFilePart(item.designName), safeFilePart(colorLabel(item.color))]
       .filter(Boolean)
       .join("_");
-    a.download = `${namePart}_barcodes.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.URL.revokeObjectURL(url);
+    await downloadBarcodePdf(item.code, item.sizes, `${namePart}_barcodes.pdf`);
   };
 
   const handleDownloadOne = async (item: UploadSummaryItem) => {
