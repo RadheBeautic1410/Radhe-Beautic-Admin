@@ -248,6 +248,9 @@ const ModeratorPage = () => {
                     <TableHead className="text-center">Phone Number</TableHead>
                     <TableHead className="text-center">Verified</TableHead>
                     <TableHead className="text-center">Role</TableHead>
+                    <PermissionGate permission="staff.resetPassword">
+                      <TableHead className="text-center">Password</TableHead>
+                    </PermissionGate>
                     <PermissionGate permission="staff.view">
                       <TableHead className="text-center">Verified By</TableHead>
                     </PermissionGate>
