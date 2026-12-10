@@ -9,7 +9,8 @@ import { TableCell, TableRow } from "@/src/components/ui/table";
 import { useState, useTransition } from "react";
 import { Input } from "@/src/components/ui/input";
 import { staffChangePassword, staffDelete } from "@/src/actions/staff";
-import { Eye, EyeOff, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
+import { PasswordCell } from "./passwordCell";
 import { DialogDemo } from "@/src/components/dialog-demo";
 
 import {
@@ -115,7 +116,6 @@ export const ModeratorRow = ({
   });
 
   const [isPending, startTransition] = useTransition();
-  const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState(userData.password || "");
   const [newPassword, setNewPassword] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -225,23 +225,7 @@ export const ModeratorRow = ({
         </TableCell>
       </PermissionGate>
       <PermissionGate permission="staff.resetPassword">
-        <TableCell className="text-center">
-          <div className="flex items-center justify-center gap-2">
-            <span className="font-mono text-sm">
-              {password ? (showPassword ? password : "••••••") : "-"}
-            </span>
-            {password && (
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                className="text-gray-500 hover:text-gray-800"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            )}
-          </div>
-        </TableCell>
+        <PasswordCell password={password} />
       </PermissionGate>
 
       <PermissionGate permission="staff.view">

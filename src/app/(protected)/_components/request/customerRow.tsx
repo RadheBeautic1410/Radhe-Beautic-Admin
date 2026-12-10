@@ -11,6 +11,7 @@ import { Button } from "@/src/components/ui/button";
 import { DialogDemo } from "@/src/components/dialog-demo";
 import { PermissionGate } from "@/src/components/auth/permission-gate";
 import { VerifierDetail } from "./verifierDetail";
+import { PasswordCell } from "./passwordCell";
 
 import {
   Form,
@@ -200,6 +201,10 @@ export const CustomerRow = ({
         </div>
       </TableCell>
       <TableCell className="text-center">{userData.role}</TableCell>
+
+      <PermissionGate permission="staff.resetPassword">
+        <PasswordCell password={userData.password} />
+      </PermissionGate>
 
       <PermissionGate permission="staff.view">
         <TableCell className="text-center">
