@@ -98,6 +98,18 @@ export const MENU_GROUPS: MenuGroup[] = [
     ],
   },
   {
+    name: "Tasks",
+    icon: "✅",
+    items: [
+      {
+        name: "Tasks",
+        href: "/tasks",
+        icon: "✅",
+        roles: [ADMIN, UPLOADER, SELLER, SHOP_SELLER, SELLER_MANAGER],
+      },
+    ],
+  },
+  {
     name: "Reports",
     icon: "📈",
     items: [

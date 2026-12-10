@@ -77,6 +77,7 @@ const ADDED_2026_10_29 = "2026-10-29T00:00:00.000Z";
 const ADDED_2026_11_02 = "2026-11-02T00:00:00.000Z";
 const ADDED_2026_12_03 = "2026-12-03T00:00:00.000Z";
 const ADDED_2026_12_02 = "2026-12-02T00:00:00.000Z";
+const ADDED_2026_12_09 = "2026-12-09T00:00:00.000Z";
 const addedAt = (at: string) => (action: ActionDef): ActionDef => ({ ...action, since: at });
 
 export const MODULES: ModuleDef[] = [
@@ -273,6 +274,23 @@ export const MODULES: ModuleDef[] = [
     menu: "/sellinghistory",
     // The page gate admits ADMIN / SHOP_SELLER (and shows SELLER "not allowed").
     actions: [view([ADMIN, SHOP_SELLER])],
+  },
+
+  // ───────── Tasks ─────────
+  {
+    // Jobs the admin hands to staff from the catalogue (move, price change,
+    // return...). Nobody is assigned; anyone who can change a status picks it up.
+    key: "tasks",
+    label: "Tasks",
+    group: "Tasks",
+    menu: "/tasks",
+    actions: [
+      view(),
+      // Created from the catalogue's menus, so it never depended on the Tasks menu.
+      special("create", "Create tasks from the catalogue", [ADMIN], true),
+      special("updateStatus", "Start / finish tasks"),
+      special("cancel", "Cancel or reopen tasks", [ADMIN]),
+    ].map(addedAt(ADDED_2026_12_09)),
   },
 
   // ───────── Reports ─────────
