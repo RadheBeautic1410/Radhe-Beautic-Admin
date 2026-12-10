@@ -10,7 +10,14 @@ import {
 } from "@/src/components/ui/card";
 import { UserRole } from "@prisma/client";
 import axios from "axios";
-import { Loader2, Download, Trash2, Barcode, PackagePlus } from "lucide-react";
+import { Loader2, Download, Trash2, Barcode, PackagePlus, MoreVertical, ClipboardList } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/src/components/ui/dropdown-menu";
+import CreateTaskDialog from "../task/CreateTaskDialog";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React, { useEffect, useState, useMemo } from "react";
@@ -773,6 +780,35 @@ const KurtiPicCard: React.FC<KurtiPicCardProps> = ({
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+          </PermissionGate>
+
+          <PermissionGate permission="tasks.create">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  title="More actions"
+                  aria-label="More actions"
+                  className="w-9 h-9 p-0 flex-shrink-0 border-gray-200 hover:bg-gray-50 text-gray-600"
+                >
+                  <MoreVertical className="w-4 h-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <CreateTaskDialog
+                  scope="KURTI"
+                  category={activeVariant.category}
+                  kurtiCodes={[activeVariant.code]}
+                  trigger={
+                    <DropdownMenuItem className="cursor-pointer" onSelect={(e) => e.preventDefault()}>
+                      <ClipboardList className="mr-2 h-4 w-4 text-blue-600" />
+                      Create task
+                    </DropdownMenuItem>
+                  }
+                />
+              </DropdownMenuContent>
+            </DropdownMenu>
           </PermissionGate>
         </div>
       </div>

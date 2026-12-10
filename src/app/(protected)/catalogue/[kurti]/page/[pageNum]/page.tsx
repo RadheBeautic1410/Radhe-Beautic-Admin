@@ -33,6 +33,7 @@ import { Input } from "@/src/components/ui/input";
 import { Skeleton } from "@/src/components/ui/skeleton";
 import { LOCATION_LABELS, STOCK_LOCATIONS, getLocationQty } from "@/src/lib/godown";
 import { PermissionGate } from "@/src/components/auth/permission-gate";
+import CreateTaskDialog from "@/src/app/(protected)/_components/task/CreateTaskDialog";
 
 function KurtiCardSkeleton() {
   return (
@@ -243,6 +244,9 @@ function KurtiListPage() {
       return Array.from(next);
     });
   };
+
+  // Codes of the selected cards (on any page), for "Create task".
+  const selectedCodes: string[] = kurtiData.filter((k) => selectedIds.includes(k.id)).map((k) => k.code);
 
   const handleSelectAll = () => {
     const visibleIds: string[] = [];
@@ -561,15 +565,35 @@ function KurtiListPage() {
               </div>
 
               {selectedIds.length > 0 && (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setDeleteConfirmOpen(true)}
-                  className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center gap-1"
-                >
-                  🗑️ Delete Selected ({selectedIds.length})
-                </Button>
+                <div className="flex items-center gap-2">
+                  <PermissionGate permission="tasks.create">
+                    <CreateTaskDialog
+                      scope="KURTI"
+                      category={kurtiData[0]?.category}
+                      kurtiCodes={selectedCodes}
+                      onCreated={() => setSelectedIds([])}
+                      trigger={
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="bg-white font-bold text-xs flex items-center gap-1"
+                        >
+                          📋 Create task ({selectedIds.length})
+                        </Button>
+                      }
+                    />
+                  </PermissionGate>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setDeleteConfirmOpen(true)}
+                    className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center gap-1"
+                  >
+                    🗑️ Delete Selected ({selectedIds.length})
+                  </Button>
+                </div>
               )}
             </div>
             </div>

@@ -20,6 +20,7 @@ const CATALOGUE_ADMIN_ACTIONS = [
   "catalogue.manageCategories",
   "catalogue.export",
   "catalogue.delete",
+  "tasks.create",
 ] as const;
 
 function KurtiCardSkeleton() {
@@ -97,7 +98,9 @@ import {
   Eye,
   EyeOff,
   Share2,
+  ClipboardList,
 } from "lucide-react";
+import CreateTaskDialog from "../_components/task/CreateTaskDialog";
 import React, { useCallback, useEffect, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -1450,6 +1453,21 @@ const ListPage = () => {
                     <Share2 className="mr-2 h-4 w-4 text-blue-600" />
                     Share to Reseller
                   </DropdownMenuItem></PermissionGate>
+                  <PermissionGate permission="tasks.create">
+                    <CreateTaskDialog
+                      scope="CATEGORY"
+                      category={cat.name}
+                      trigger={
+                        <DropdownMenuItem
+                          className="cursor-pointer"
+                          onSelect={(e) => e.preventDefault()}
+                        >
+                          <ClipboardList className="mr-2 h-4 w-4 text-blue-600" />
+                          Create task
+                        </DropdownMenuItem>
+                      }
+                    />
+                  </PermissionGate>
                   <DropdownMenuSeparator />
                   <PermissionGate permission="catalogue.manageCategories"><DropdownMenuItem
                     className="cursor-pointer"
@@ -2428,6 +2446,21 @@ const ListPage = () => {
                                       <Share2 className="mr-2 h-4 w-4 text-blue-600" />
                                       Share to Reseller
                                     </DropdownMenuItem></PermissionGate>
+                                    <PermissionGate permission="tasks.create">
+                                      <CreateTaskDialog
+                                        scope="CATEGORY"
+                                        category={cat.name}
+                                        trigger={
+                                          <DropdownMenuItem
+                                            className="cursor-pointer"
+                                            onSelect={(e) => e.preventDefault()}
+                                          >
+                                            <ClipboardList className="mr-2 h-4 w-4 text-blue-600" />
+                                            Create task
+                                          </DropdownMenuItem>
+                                        }
+                                      />
+                                    </PermissionGate>
                                     <DropdownMenuSeparator />
                                     <PermissionGate permission="catalogue.manageCategories"><DropdownMenuItem
                                       className="cursor-pointer"

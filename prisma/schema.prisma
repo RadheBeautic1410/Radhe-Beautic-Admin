@@ -1153,3 +1153,48 @@ model WhatsAppMessage {
   @@index([orderRef])
   @@index([status, createdAt])
 }
+
+// One status change on a Task (who moved it, when, and their note).
+type TaskStatusChange {
+  status String
+  note   String?
+  byId   String?  @db.ObjectId
+  byName String?
+  at     DateTime
+}
+
+// A job the admin hands to the staff from the catalogue (move kurtis to another
+// category, change a price, return to a supplier...). Nobody is assigned: any
+// login with tasks.updateStatus picks it up on /tasks. The task only describes
+// the work; staff do it on the usual pages and mark it done.
+model Task {
+  id               String             @id @default(auto()) @map("_id") @db.ObjectId
+  taskNo           Int                @unique
+  // MOVE_CATEGORY | CHANGE_PRICE | RETURN_SUPPLIER | MOVE_FLOOR | HIDE_CATEGORY | SHOW_CATEGORY | OTHER
+  type             String
+  // CATEGORY (the whole category) | KURTI (the listed codes)
+  scope            String
+  category         String? // category name the task is about
+  kurtiCodes       String[]
+  targetCategory   String? // MOVE_CATEGORY
+  newSellingPrice  Float? // CHANGE_PRICE
+  newActualPrice   Float?
+  newCustomerPrice Float?
+  toLocation       String? // MOVE_FLOOR: a StockLocation
+  details          String?
+  // NORMAL | URGENT
+  priority         String             @default("NORMAL")
+  dueDate          DateTime?
+  // PENDING | IN_PROGRESS | DONE | CANCELLED
+  status           String             @default("PENDING")
+  history          TaskStatusChange[]
+  createdById      String?            @db.ObjectId
+  createdByName    String?
+  completedAt      DateTime?
+  completedByName  String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([status, createdAt])
+  @@index([category])
+}

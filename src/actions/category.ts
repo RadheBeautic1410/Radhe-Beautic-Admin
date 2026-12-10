@@ -248,38 +248,82 @@ export const categoryUpdate = async (
       },
     });
 
-    // Every kurti in the category carries the category's big-size price.
-    // Synced on each save (not only on change) so older kurtis catch up.
-    if (bigPrice !== undefined) {
-      await prisma.kurti.updateMany({
-        where: {
-          category: updatedCategory.name,
-        },
-        data: {
-          bigPrice: bigPrice || null,
-        },
+    // Kurtis point at their category by NAME (matched case-insensitively, as the
+    // category page does), so a rename must move them or they are left behind.
+    // Deleted kurtis move too, so a restored one still finds its category.
+    const inCategory = (n: string) => ({ equals: n, mode: "insensitive" as const });
+    let movedCount = 0;
+    if (existingCategory.name !== updatedCategory.name) {
+      const moved = await prisma.kurti.updateMany({
+        where: { category: inCategory(existingCategory.name) },
+        data: { category: updatedCategory.name },
+      });
+      movedCount = moved.count;
+      await prisma.task.updateMany({
+        where: { category: inCategory(existingCategory.name) },
+        data: { category: updatedCategory.name },
+      });
+      await prisma.task.updateMany({
+        where: { targetCategory: inCategory(existingCategory.name) },
+        data: { targetCategory: updatedCategory.name },
       });
     }
 
-    // Update customerPrice for all kurtis in this category when customerPrice changes
-    if (customerPrice !== undefined && customerPrice !== existingCategory.customerPrice) {
-      const categoryName = updatedCategory.name;
+    // Every kurti in the category takes the category's prices on each save (not
+    // only on change), so older kurtis and ones given their own price catch up.
+    // A price left empty / 0 on the category is not pushed: upload treats that
+    // as "no category price" and keeps the kurti's own. Past sales and orders
+    // keep the price they were made at (they store their own copy).
+    const positive = (v: number | null | undefined) => (v && v > 0 ? v : null);
+    const newSelling = positive(updatedCategory.sellingPrice);
+    const newActual = positive(updatedCategory.actualPrice);
+    const newCustomer = positive(updatedCategory.customerPrice);
 
-      await prisma.kurti.updateMany({
-        where: {
-          category: categoryName,
-          isDeleted: false,
-        },
-        data: {
-          customerPrice: customerPrice ?? null,
-        },
+    const kurtiPrices: Record<string, unknown> = { bigPrice: updatedCategory.bigPrice || null };
+    if (newSelling) kurtiPrices.sellingPrice = String(newSelling);
+    if (newActual) kurtiPrices.actualPrice = String(newActual);
+    if (newCustomer) kurtiPrices.customerPrice = newCustomer;
+
+    const priced = await prisma.kurti.updateMany({
+      where: { category: inCategory(updatedCategory.name), isDeleted: false },
+      data: kurtiPrices,
+    });
+
+    // Billing and order screens read the kurti's linked Prices row, so keep it
+    // in step the same way a single kurti's price edit does (whole rupees).
+    if (newSelling || newActual) {
+      const linked = await prisma.kurti.findMany({
+        where: { category: inCategory(updatedCategory.name), isDeleted: false, pricesId: { not: null } },
+        select: { pricesId: true },
       });
+      const priceIds = linked.map((k) => k.pricesId).filter((p): p is string => !!p);
+      if (priceIds.length) {
+        const rupees = (v: number) => Math.trunc(v);
+        await prisma.prices.updateMany({
+          where: { id: { in: priceIds } },
+          data: {
+            ...(newSelling && {
+              sellingPrice1: rupees(newSelling),
+              sellingPrice2: rupees(newSelling),
+              sellingPrice3: rupees(newSelling),
+            }),
+            ...(newActual && {
+              actualPrice1: rupees(newActual),
+              actualPrice2: rupees(newActual),
+              actualPrice3: rupees(newActual),
+            }),
+          },
+        });
+      }
     }
 
-    return updatedCategory;
-  });
+    return { category: updatedCategory, movedCount, pricedCount: priced.count };
+  }, { maxWait: 10000, timeout: 60000 });
 
-  return { success: "category Updated!", data: result };
+  const parts = ["Category updated"];
+  if (result.movedCount) parts.push(`${result.movedCount} kurti(s) moved to the new name`);
+  parts.push(`prices updated on ${result.pricedCount} kurti(s)`);
+  return { success: parts.join(", "), data: result.category };
 };
 
 export async function generateCategoryPDF(categoryCode: string) {
