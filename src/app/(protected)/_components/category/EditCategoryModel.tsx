@@ -215,12 +215,19 @@ const EditCategoryModal = ({
           if (data.success) {
             toast.success(data.success);
 
+            // The row shows what was actually saved (prices included).
+            const saved = data.data;
             const updatedCategory: Category = {
               ...category,
-              name: parsed.data.name,
-              type: parsed.data.type || "",
-              image: parsed.data.image || "/images/no-image.png",
-              bigPrice: parsed.data.bigPrice,
+              name: saved?.name ?? parsed.data.name,
+              type: saved?.type ?? (parsed.data.type || ""),
+              image: saved?.image || parsed.data.image || "/images/no-image.png",
+              sellingPrice: saved?.sellingPrice ?? category.sellingPrice,
+              actualPrice: saved?.actualPrice ?? category.actualPrice,
+              customerPrice: saved?.customerPrice ?? category.customerPrice,
+              bigPrice: saved?.bigPrice ?? parsed.data.bigPrice,
+              customerBigPrice: saved?.customerBigPrice ?? category.customerBigPrice,
+              walletDiscount: saved?.walletDiscount ?? category.walletDiscount,
               mrpPercentage: parsed.data.mrpPercentage,
               description: parsed.data.description,
               weight: parsed.data.weight ?? null,
@@ -230,25 +237,6 @@ const EditCategoryModal = ({
             onCategoryUpdate(updatedCategory);
             setOpen(false);
             form.reset();
-            setTimeout(() => {
-              toast.success("Category updated successfully!");
-
-              // Update the category in parent component
-              const updatedCategory2: Category = {
-                ...category,
-                name: parsed.data.name,
-                type: parsed.data.type || "",
-                image: parsed.data.image || "/images/no-image.png",
-                bigPrice: parsed.data.bigPrice,
-                mrpPercentage: parsed.data.mrpPercentage,
-                description: parsed.data.description,
-                weight: parsed.data.weight ?? null,
-                bigSizeWeight: parsed.data.bigSizeWeight ?? null,
-              };
-
-              onCategoryUpdate(updatedCategory2);
-              setOpen(false);
-            }, 1000);
           }
         })
         .catch(() => toast.error("Something went wrong!"));
