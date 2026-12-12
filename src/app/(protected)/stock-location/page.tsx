@@ -25,6 +25,8 @@ import { getUserShop } from "@/src/actions/shop";
 import { useCurrentUser } from "@/src/hooks/use-current-user";
 import { PermissionGate } from "@/src/components/auth/permission-gate";
 import { usePermissions } from "@/src/components/auth/permissions-provider";
+import { asStockLocation, useLocationLock } from "@/src/hooks/use-location-lock";
+import { LocationLockButton } from "../_components/godown/location-lock-button";
 
 interface LocationStockItem {
   id: string;
@@ -555,6 +557,8 @@ function StockLocationPage() {
   const canSeeMoves = can("stockLocation.viewMoves");
   const canClearLocation = can("stockLocation.clearLocation");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [ownLocation, setOwnLocation] = useState<StockLocation | null>(null);
+  const locationLock = useLocationLock("stockLocation", asStockLocation);
 
   // Shop logins (ground floor, 1st floor, Shop 316) start on their own location.
   // The session can load after the first render, hence the effect.
@@ -563,10 +567,20 @@ function StockLocationPage() {
     getUserShop(user.id)
       .then((shop) => {
         const loc = locationForShopId(shop?.id);
-        if (loc) setLocation(loc);
+        if (loc) setOwnLocation(loc);
       })
       .catch(() => {});
   }, [can, user?.id]);
+
+  // A locked location wins over the shop's own location.
+  useEffect(() => {
+    if (locationLock.value) setLocation(locationLock.value);
+    else if (ownLocation) setLocation(ownLocation);
+  }, [locationLock.value, ownLocation]);
+
+  const pick = (loc: StockLocation) => {
+    if (!locationLock.isLocked) setLocation(loc);
+  };
 
   return (
     <Card className="w-full h-full rounded-none">
@@ -578,24 +592,37 @@ function StockLocationPage() {
         </p>
       </CardHeader>
       <CardContent className="w-full flex flex-col gap-4">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {STOCK_LOCATIONS.map((loc) => (
             <button
               key={loc}
               type="button"
-              onClick={() => setLocation(loc)}
+              disabled={locationLock.isLocked}
+              onClick={() => pick(loc)}
               className={`px-4 py-2 rounded-lg border text-sm font-semibold ${
                 location === loc
                   ? "bg-slate-800 border-slate-800 text-white"
-                  : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+                  : locationLock.isLocked
+                    ? "bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed"
+                    : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
               }`}
             >
               {LOCATION_LABELS[loc]}
             </button>
           ))}
+          <LocationLockButton
+            locked={locationLock.isLocked}
+            disabled={!locationLock.canLock}
+            showNote={false}
+            onToggle={() =>
+              locationLock.isLocked
+                ? locationLock.unlock()
+                : locationLock.lock(location, LOCATION_LABELS[location])
+            }
+          />
         </div>
 
-        <LocationSummary refreshKey={refreshKey} selected={location} onSelect={setLocation} />
+        <LocationSummary refreshKey={refreshKey} selected={location} onSelect={pick} />
 
         {canClearLocation && (
           <ClearLocationButton

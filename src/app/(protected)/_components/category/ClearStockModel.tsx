@@ -24,7 +24,12 @@ import {
 import { Input } from "@/src/components/ui/input";
 import { Button } from "@/src/components/ui/button";
 import { AlertTriangle } from "lucide-react";
-import { LOCATION_LABELS, STOCK_LOCATIONS, StockLocation } from "@/src/lib/godown";
+import { LOCATION_LABELS, STOCK_LOCATIONS, StockLocation, isStockLocation } from "@/src/lib/godown";
+import { useLocationLock } from "@/src/hooks/use-location-lock";
+import { LocationLockButton } from "../godown/location-lock-button";
+
+const asClearTarget = (raw: unknown): StockLocation | "ALL" | null =>
+  raw === "ALL" || isStockLocation(raw as any) ? (raw as StockLocation | "ALL") : null;
 
 const clearStockSchema = z.object({
   password: z.string().min(1, "Password is required"),
@@ -51,6 +56,8 @@ const ClearStockModal = ({
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [location, setLocation] = useState<StockLocation | "ALL">("ALL");
+  // Locked "What to clear" for this user, e.g. during a one-location stock-take.
+  const clearLock = useLocationLock("clearStock", asClearTarget);
   const where = location === "ALL" ? "every location" : LOCATION_LABELS[location];
 
   const form = useForm<z.infer<typeof clearStockSchema>>({
@@ -92,7 +99,7 @@ const ClearStockModal = ({
       form.reset({
         password: "",
       });
-      setLocation("ALL");
+      setLocation(clearLock.value ?? "ALL");
     }
   };
 
@@ -152,18 +159,30 @@ const ClearStockModal = ({
                   <button
                     key={loc}
                     type="button"
-                    disabled={isPending}
+                    disabled={isPending || clearLock.isLocked}
                     onClick={() => setLocation(loc)}
                     className={`px-3 py-1.5 rounded-md border text-xs font-semibold ${
                       location === loc
                         ? "bg-red-600 border-red-600 text-white"
-                        : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+                        : clearLock.isLocked
+                          ? "bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed"
+                          : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
                     }`}
                   >
                     {loc === "ALL" ? "All locations" : LOCATION_LABELS[loc]}
                   </button>
                 ))}
               </div>
+              <LocationLockButton
+                className="w-fit"
+                locked={clearLock.isLocked}
+                disabled={isPending || !clearLock.canLock}
+                onToggle={() =>
+                  clearLock.isLocked
+                    ? clearLock.unlock()
+                    : clearLock.lock(location, location === "ALL" ? "All locations" : LOCATION_LABELS[location])
+                }
+              />
               <p className="text-xs text-gray-600">
                 For a stock-take of one place, clear only that location, then
                 re-scan its pieces in Add Stock with &quot;Add to&quot; set to the same

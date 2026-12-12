@@ -31,6 +31,8 @@ import { CreatableCombobox } from "../../vendor-purchases/_components/creatable-
 import { formatRupees } from "../../vendor-purchases/_components/format"
 import { FullSetDialog } from "../_components/full-set-dialog"
 import { DraftLine, RETURN_REASONS, ReturnKurti, lineKey } from "../_components/types"
+import { asStockLocation, useLocationLock } from "@/src/hooks/use-location-lock"
+import { LocationLockButton } from "../../_components/godown/location-lock-button"
 
 // The return being scanned is kept in the browser until it is saved, so a page
 // reload or a closed tab does not lose a half-scanned parcel.
@@ -77,6 +79,12 @@ export default function NewStockReturnPage() {
   }, [draft, loaded])
 
   const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
+
+  // The user's locked "Take from" location wins over the draft's.
+  const locationLock = useLocationLock("stockReturn", asStockLocation)
+  useEffect(() => {
+    if (loaded && locationLock.value) update({ location: locationLock.value })
+  }, [loaded, locationLock.value])
 
   const totals = useMemo(
     () => ({
@@ -296,16 +304,29 @@ export default function NewStockReturnPage() {
           <button
             key={loc}
             type="button"
+            disabled={locationLock.isLocked}
             onClick={() => update({ location: loc })}
             className={`px-3 py-2 rounded-lg border text-sm font-semibold transition-colors ${
               draft.location === loc
                 ? "bg-rose-600 border-rose-600 text-white shadow"
-                : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+                : locationLock.isLocked
+                  ? "bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed"
+                  : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
             }`}
           >
             {LOCATION_EMOJI[loc]} {LOCATION_LABELS[loc]}
           </button>
         ))}
+        <LocationLockButton
+          locked={locationLock.isLocked}
+          disabled={!locationLock.canLock}
+          showNote={false}
+          onToggle={() =>
+            locationLock.isLocked
+              ? locationLock.unlock()
+              : locationLock.lock(draft.location, `Take from ${LOCATION_LABELS[draft.location]}`)
+          }
+        />
       </div>
 
       <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-2">
