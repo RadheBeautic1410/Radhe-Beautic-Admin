@@ -10,6 +10,8 @@ import axios from 'axios';
 import { Axis3D, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PermissionGate } from "@/src/components/auth/permission-gate";
+import { asStockLocation, useLocationLock } from "@/src/hooks/use-location-lock";
+import { LocationLockButton } from "../_components/godown/location-lock-button";
 
 function StockAddPage() {
     const [code, setCode] = useState("");
@@ -18,6 +20,10 @@ function StockAddPage() {
     const [sizes, setSellSize] = useState(0);
     // Where scanned pieces go: Godown for new parcels, or the location being re-counted.
     const [location, setLocation] = useState<StockLocation>("GODOWN");
+    const locationLock = useLocationLock("addStock", asStockLocation);
+    React.useEffect(() => {
+        if (locationLock.value) setLocation(locationLock.value);
+    }, [locationLock.value]);
     // History state
     const [historyLoading, setHistoryLoading] = useState(false);
     const [history, setHistory] = useState<any[]>([]);
@@ -123,17 +129,35 @@ function StockAddPage() {
                 <button
                   key={loc}
                   type="button"
+                  disabled={locationLock.isLocked}
                   onClick={() => setLocation(loc)}
                   className={`px-3 py-2 rounded-lg border text-sm font-semibold ${
                     location === loc
                       ? 'bg-slate-800 border-slate-800 text-white'
-                      : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+                      : locationLock.isLocked
+                        ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed'
+                        : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
                   }`}
                 >
                   {LOCATION_LABELS[loc]}
                 </button>
               ))}
+              <LocationLockButton
+                locked={locationLock.isLocked}
+                disabled={!locationLock.canLock}
+                showNote={false}
+                onToggle={() =>
+                  locationLock.isLocked
+                    ? locationLock.unlock()
+                    : locationLock.lock(location, `Add to ${LOCATION_LABELS[location]}`)
+                }
+              />
             </div>
+            {locationLock.isLocked && (
+              <p className="text-xs font-medium text-blue-700">
+                🔒 Add to is locked for your login - stays the same when you come back to this page.
+              </p>
+            )}
             <p className="text-xs text-gray-600">
               New parcels: Godown. Stock-take: pick the location you cleared and are re-counting.
             </p>

@@ -39,6 +39,8 @@ import {
 import { CategoryCombobox } from "@/src/app/(protected)/_components/category-combobox";
 import { StockLocationPicker } from "@/src/app/(protected)/_components/godown/stock-location-picker";
 import { PermissionGate } from "@/src/components/auth/permission-gate";
+import { asStockLocation, useLocationLock } from "@/src/hooks/use-location-lock";
+import { LocationLockButton } from "@/src/app/(protected)/_components/godown/location-lock-button";
 import InvoicePreview, {
   InvoicePayload,
 } from "@/src/app/(protected)/sellRetailer/invoice-preview/InvoicePreview";
@@ -130,6 +132,12 @@ function HallSalesPage() {
   const [billLocation, setBillLocation] = useState<StockLocation>(
     DEFAULT_HALL_LOCATION,
   );
+  // The user's locked "Taking stock from" location, applied on page load and
+  // after each bill is reset.
+  const billLock = useLocationLock("hallSales", asStockLocation);
+  useEffect(() => {
+    if (billLock.value) setBillLocation(billLock.value);
+  }, [billLock.value]);
   const whereLabel = LOCATION_LABELS[billLocation];
   const stockOf = (sz: any) => availableAtLocation(sz, billLocation);
   const lineLocation = (item: CartItem): StockLocation =>
@@ -146,7 +154,7 @@ function HallSalesPage() {
   // A new bill location applies to lines added from now on; lines already in
   // the cart stay where they were checked against.
   const changeBillLocation = (loc: StockLocation) => {
-    if (loc === billLocation) return;
+    if (loc === billLocation || billLock.isLocked) return;
     setCart((prev) =>
       prev.map((c) =>
         c.lineType === "TRACKED" && !c.stockLocation
@@ -851,7 +859,7 @@ function HallSalesPage() {
     setBillCreatedBy("");
     setpaymentType("");
     setPaymentStatus(PaymentStatus.PENDING);
-    setBillLocation(DEFAULT_HALL_LOCATION);
+    setBillLocation(billLock.value ?? DEFAULT_HALL_LOCATION);
     setSelectedSize("");
     setSellingPrice("");
     setQuantity(1);
@@ -1040,16 +1048,29 @@ function HallSalesPage() {
               <button
                 key={loc}
                 type="button"
+                disabled={billLock.isLocked}
                 onClick={() => changeBillLocation(loc)}
                 className={`px-4 py-2 rounded-lg border text-sm font-semibold ${
                   billLocation === loc
                     ? "bg-slate-800 border-slate-800 text-white"
-                    : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+                    : billLock.isLocked
+                      ? "bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed"
+                      : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
                 }`}
               >
                 {LOCATION_LABELS[loc]}
               </button>
             ))}
+            <LocationLockButton
+              locked={billLock.isLocked}
+              disabled={!billLock.canLock}
+              showNote={false}
+              onToggle={() =>
+                billLock.isLocked
+                  ? billLock.unlock()
+                  : billLock.lock(billLocation, `Taking stock from ${LOCATION_LABELS[billLocation]}`)
+              }
+            />
             <span className="text-xs text-gray-500">
               New lines come from here; change a single line in the cart if
               needed.

@@ -17,7 +17,7 @@ import {
   TableRow,
 } from "@/src/components/ui/table";
 import axios from "axios";
-import { Loader2 } from "lucide-react";
+import { Loader2, Lock, Unlock } from "lucide-react";
 import { toast } from "sonner";
 import {
   LOCATION_EMOJI,
@@ -26,6 +26,7 @@ import {
   StockLocation,
   getLocationQty,
   getTotalQty,
+  isStockLocation,
   locationForShopId,
   needsFloorMove,
 } from "@/src/lib/godown";
@@ -33,6 +34,7 @@ import { PendingFloorMoves } from "../_components/godown/pending-floor-moves";
 import { BulkMoveDialog } from "../_components/godown/bulk-move-dialog";
 import { PermissionGate } from "@/src/components/auth/permission-gate";
 import { usePermissions } from "@/src/components/auth/permissions-provider";
+import { useLocationLock } from "@/src/hooks/use-location-lock";
 
 interface LastMove {
   code: string;
@@ -55,6 +57,14 @@ const DIRECTION_STYLES = {
     selected: "bg-emerald-600 border-emerald-600 text-white shadow",
   },
 } as const;
+
+// A user's locked From/To route (see useLocationLock).
+type MoveLock = { from: StockLocation; to: StockLocation };
+
+const asMoveLock = (raw: any): MoveLock | null =>
+  raw && isStockLocation(raw.from) && isStockLocation(raw.to) && raw.from !== raw.to
+    ? { from: raw.from, to: raw.to }
+    : null;
 
 const LocationButtons = ({
   direction,
@@ -105,19 +115,43 @@ function GodownStockPage() {
   const [lastMove, setLastMove] = useState<LastMove | null>(null);
   const [saving, setSaving] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const moveLock = useLocationLock("godown", asMoveLock);
+  const locked = moveLock.isLocked;
 
   useEffect(() => {
     if (anyLocation || !user?.id) return;
     getUserShop(user.id)
       .then((shop) => {
         const loc = locationForShopId(shop?.id);
-        if (!loc) return;
-        setOwnLocation(loc);
-        setFrom("GODOWN");
-        setTo(loc);
+        if (loc) setOwnLocation(loc);
       })
       .catch(() => {});
   }, [anyLocation, user?.id]);
+
+  // Apply this user's locked route; otherwise a shop login starts Godown -> its shop.
+  useEffect(() => {
+    const saved = moveLock.value;
+    if (saved) {
+      // A shop login may only keep a route that touches its own location.
+      if (ownLocation && saved.from !== ownLocation && saved.to !== ownLocation) {
+        moveLock.unlock(true);
+        return;
+      }
+      setFrom(saved.from);
+      setTo(saved.to);
+      return;
+    }
+    if (ownLocation) {
+      setFrom("GODOWN");
+      setTo(ownLocation);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moveLock.value, ownLocation]);
+
+  const toggleLock = () => {
+    if (locked) moveLock.unlock();
+    else moveLock.lock({ from, to }, `${LOCATION_LABELS[from]} ➡️ ${LOCATION_LABELS[to]}`);
+  };
 
   const chooseFrom = (loc: StockLocation) => {
     setFrom(loc);
@@ -180,9 +214,23 @@ function GodownStockPage() {
 
       <CardContent className="w-full flex flex-col gap-5">
         {/* Where the pieces go */}
-        <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-gray-50/60 p-4">
-          <LocationButtons direction="from" value={from} isDisabled={() => false} onChange={chooseFrom} />
-          <LocationButtons direction="to" value={to} isDisabled={toDisabled} onChange={setTo} />
+        <div
+          className={`flex flex-col gap-3 rounded-xl border p-4 ${
+            locked ? "border-blue-400 bg-blue-50/60 ring-2 ring-blue-200" : "border-gray-200 bg-gray-50/60"
+          }`}
+        >
+          <LocationButtons
+            direction="from"
+            value={from}
+            isDisabled={() => locked}
+            onChange={chooseFrom}
+          />
+          <LocationButtons
+            direction="to"
+            value={to}
+            isDisabled={(loc) => locked || toDisabled(loc)}
+            onChange={setTo}
+          />
           {ownLocation && (
             <p className="text-xs text-gray-600">
               Your login can move stock into or out of {LOCATION_LABELS[ownLocation]}.
@@ -196,7 +244,30 @@ function GodownStockPage() {
             <span className="rounded-lg px-3 py-1.5 bg-emerald-100 text-emerald-800 border border-emerald-300">
               {LOCATION_EMOJI[to]} {LOCATION_LABELS[to]}
             </span>
+            <Button
+              type="button"
+              variant={locked ? "default" : "outline"}
+              className={`ml-auto ${locked ? "bg-blue-600 hover:bg-blue-700" : ""}`}
+              onClick={toggleLock}
+              disabled={!moveLock.canLock}
+            >
+              {locked ? (
+                <>
+                  <Lock className="mr-2 h-4 w-4" /> Locked - tap to unlock
+                </>
+              ) : (
+                <>
+                  <Unlock className="mr-2 h-4 w-4" /> Lock this route
+                </>
+              )}
+            </Button>
           </div>
+          {locked && (
+            <p className="text-xs font-medium text-blue-700">
+              🔒 From / To is locked for your login and stays the same even if you leave
+              this page and come back. Unlock to change it.
+            </p>
+          )}
         </div>
 
         {/* Two ways to move: scan one piece, or pick sizes for a design */}

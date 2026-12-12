@@ -30,6 +30,8 @@ import NotAllowedPage from "../_components/errorPages/NotAllowedPage";
 import { useCurrentUser } from "@/src/hooks/use-current-user";
 import { PermissionGate } from "@/src/components/auth/permission-gate";
 import { usePermissions } from "@/src/components/auth/permissions-provider";
+import { asStockLocation, useLocationLock } from "@/src/hooks/use-location-lock";
+import { LocationLockButton } from "../_components/godown/location-lock-button";
 
 function SellPage() {
   const [code, setCode] = useState("");
@@ -72,8 +74,14 @@ function SellPage() {
   // login), and the report counts it as a hall sale. Not remembered.
   const [isHallSale, setIsHallSale] = useState(false);
   const locationLocked = !!lockedLocation && !isHallSale;
+  // A user's own lock (logins that can pick any location; shop logins are fixed above).
+  const floorLock = useLocationLock("sell", asStockLocation);
+  const userLocked = !isShopLogin && floorLock.isLocked;
+  useEffect(() => {
+    if (!isShopLogin && floorLock.value) setFloor(floorLock.value);
+  }, [isShopLogin, floorLock.value]);
   const chooseFloor = (loc: StockLocation) => {
-    if (locationLocked) return;
+    if (locationLocked || userLocked) return;
     setFloor(loc);
     if (lockedLocation) return; // hall sale on a shop login: don't remember
     try {
@@ -165,12 +173,12 @@ function SellPage() {
             <button
               key={loc}
               type="button"
-              disabled={locationLocked && loc !== lockedLocation}
+              disabled={(locationLocked && loc !== lockedLocation) || (userLocked && loc !== floor)}
               onClick={() => chooseFloor(loc)}
               className={`px-4 py-2 rounded-lg border text-sm font-semibold ${
                 floor === loc
                   ? "bg-slate-800 border-slate-800 text-white"
-                  : locationLocked
+                  : locationLocked || userLocked
                     ? "bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed"
                     : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
               }`}
@@ -178,6 +186,18 @@ function SellPage() {
               {LOCATION_LABELS[loc]}
             </button>
           ))}
+          {!isShopLogin && (
+            <LocationLockButton
+              locked={floorLock.isLocked}
+              disabled={!floorLock.canLock || (!floorLock.isLocked && !floor)}
+              showNote={false}
+              onToggle={() =>
+                floorLock.isLocked
+                  ? floorLock.unlock()
+                  : floor && floorLock.lock(floor, `Selling from ${LOCATION_LABELS[floor]}`)
+              }
+            />
+          )}
         </div>
         <label
           className={`flex w-fit items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold cursor-pointer ${
