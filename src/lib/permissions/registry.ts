@@ -78,6 +78,7 @@ const ADDED_2026_11_02 = "2026-11-02T00:00:00.000Z";
 const ADDED_2026_12_03 = "2026-12-03T00:00:00.000Z";
 const ADDED_2026_12_02 = "2026-12-02T00:00:00.000Z";
 const ADDED_2026_12_09 = "2026-12-09T00:00:00.000Z";
+const ADDED_2026_12_16 = "2026-12-16T00:00:00.000Z";
 const addedAt = (at: string) => (action: ActionDef): ActionDef => ({ ...action, since: at });
 
 export const MODULES: ModuleDef[] = [
@@ -360,6 +361,18 @@ export const MODULES: ModuleDef[] = [
       // The whole phone book as a CSV file.
       special("export", "Download contacts as CSV", [ADMIN]),
     ].map(addedAt(ADDED_2026_10_29)),
+  },
+  {
+    // Festival / offer messages submitted to Meta for approval.
+    key: "whatsappTemplates",
+    label: "WhatsApp Templates",
+    group: "Customer",
+    menu: "/whatsapp-templates",
+    actions: [
+      view(),
+      create(),
+      special("sendTest", "Send a test message", [ADMIN]),
+    ].map(addedAt(ADDED_2026_12_16)),
   },
   {
     key: "homepageSliders",
