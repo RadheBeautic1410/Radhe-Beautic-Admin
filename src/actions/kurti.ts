@@ -49,7 +49,8 @@ export const kurtiAddition = async (data: any) => {
     },
   });
 
-  // If category has no sellingPrice or actualPrice, use user-entered values
+  // Selling and customer price follow the category when it has them. The actual
+  // (purchase) price is each kurti's own, as typed at upload.
   let finalSellingPrice = data.sellingPrice;
   let finalActualPrice = data.actualPrice;
   // Convert customerPrice to number, default to sellingPrice if not provided
@@ -66,11 +67,8 @@ export const kurtiAddition = async (data: any) => {
       finalSellingPrice = categoryData.sellingPrice.toString();
     }
 
-    // If category has no actualPrice, use user-entered actualPrice
-    if (!categoryData.actualPrice || categoryData.actualPrice === 0) {
-      finalActualPrice = data.actualPrice;
-    } else {
-      // Use category's actualPrice if available
+    // Only when no actual price was typed, fall back to the category's
+    if (!(Number(data.actualPrice) > 0) && categoryData.actualPrice) {
       finalActualPrice = categoryData.actualPrice.toString();
     }
 

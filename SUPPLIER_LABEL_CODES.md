@@ -1,17 +1,22 @@
 # Supplier codes on barcode labels
 
 Each supplier (Party) can have a 4-digit code. Barcode labels for that supplier's designs print a
-number at the top: the supplier code followed by the purchase price ÷ 10.
+number at the top: the supplier code followed by (purchase price + 100) ÷ 10. Labels
+printed before this rule (changed 2026-12-15) show the purchase price ÷ 10, without the extra ₹100.
 
 | Supplier code | Actual purchase price | Printed |
 | --- | --- | --- |
-| 1245 | 700 | `124570` |
-| 1245 | 695 | `124569` (rounded down) |
-| 1245 | 1250 | `1245125` (3 digits from ₹1000) |
-| 1245 | 85 | `124508` (padded to 2 digits) |
+| 1245 | 700 | `124580` |
+| 1245 | 695 | `124579` (rounded down) |
+| 1245 | 1250 | `1245135` (3 digits from ₹900) |
+| 1245 | 85 | `124518` |
 
 If the supplier has no code, or the design has no purchase price (or it is under ₹10), the label
 prints exactly as before, with no number at the top.
+
+The purchase price is each design's own **Actual Purchase Price** from the upload form. The category's
+actual price is used only when that field is left empty or 0, and saving a category does not change
+its designs' actual prices.
 
 ## Where things live
 
@@ -19,6 +24,8 @@ prints exactly as before, with no number at the top.
 - **Data:** `Party.code` (optional string). It is kept unique by `setPartyCode` in
   `src/actions/party.ts`, not by a database index: a Mongo unique index would reject the many
   parties that have no code.
+- **Add supplier:** the button on `/parties` (needs `parties.edit`) adds a supplier by name, with an
+  optional 4-digit code. Duplicate names (any letter case) and used codes are refused.
 - **Admin page:** `/parties` ("Suppliers" under Products). It needs `parties.view`, and saving a
   code needs `parties.edit`. A filter shows the suppliers without a code.
 - **Lookup:** `getKurtiLabelTag(code)` in `src/actions/party.ts`. It reads the kurti's `party` (the

@@ -41,6 +41,7 @@ interface categoryAddtionProps {
   kurtiType?: string;
   mrpPercentage?: number | null;
   description?: string | null;
+  customerDescription?: string | null;
   /** Grams per piece; undefined = keep, null = clear. Used for shipping / COD weight. */
   weight?: number | null;
   bigSizeWeight?: number | null;
@@ -207,6 +208,7 @@ export const categoryUpdate = async (
     customerPrice,
     mrpPercentage,
     description,
+    customerDescription,
   } = data;
 
   if (name.length === 0) {
@@ -243,6 +245,8 @@ export const categoryUpdate = async (
         kurtiType: data.kurtiType ?? existingCategory.kurtiType,
         mrpPercentage: mrpPercentage !== undefined ? mrpPercentage : existingCategory.mrpPercentage,
         description: description !== undefined ? description : existingCategory.description,
+        customerDescription:
+          customerDescription !== undefined ? customerDescription : existingCategory.customerDescription,
         weight: data.weight !== undefined ? data.weight : existingCategory.weight,
         bigSizeWeight: data.bigSizeWeight !== undefined ? data.bigSizeWeight : existingCategory.bigSizeWeight,
       },
@@ -269,19 +273,20 @@ export const categoryUpdate = async (
       });
     }
 
-    // Every kurti in the category takes the category's prices on each save (not
+    // Every kurti in the category takes the category's selling, customer and
+    // big-size prices on each save (not
     // only on change), so older kurtis and ones given their own price catch up.
     // A price left empty / 0 on the category is not pushed: upload treats that
     // as "no category price" and keeps the kurti's own. Past sales and orders
     // keep the price they were made at (they store their own copy).
+    // The actual (purchase) price is NOT pushed: it is each kurti's own, entered
+    // at upload, and is printed on its barcode label.
     const positive = (v: number | null | undefined) => (v && v > 0 ? v : null);
     const newSelling = positive(updatedCategory.sellingPrice);
-    const newActual = positive(updatedCategory.actualPrice);
     const newCustomer = positive(updatedCategory.customerPrice);
 
     const kurtiPrices: Record<string, unknown> = { bigPrice: updatedCategory.bigPrice || null };
     if (newSelling) kurtiPrices.sellingPrice = String(newSelling);
-    if (newActual) kurtiPrices.actualPrice = String(newActual);
     if (newCustomer) kurtiPrices.customerPrice = newCustomer;
 
     const priced = await prisma.kurti.updateMany({
@@ -291,7 +296,7 @@ export const categoryUpdate = async (
 
     // Billing and order screens read the kurti's linked Prices row, so keep it
     // in step the same way a single kurti's price edit does (whole rupees).
-    if (newSelling || newActual) {
+    if (newSelling) {
       const linked = await prisma.kurti.findMany({
         where: { category: inCategory(updatedCategory.name), isDeleted: false, pricesId: { not: null } },
         select: { pricesId: true },
@@ -302,16 +307,9 @@ export const categoryUpdate = async (
         await prisma.prices.updateMany({
           where: { id: { in: priceIds } },
           data: {
-            ...(newSelling && {
-              sellingPrice1: rupees(newSelling),
-              sellingPrice2: rupees(newSelling),
-              sellingPrice3: rupees(newSelling),
-            }),
-            ...(newActual && {
-              actualPrice1: rupees(newActual),
-              actualPrice2: rupees(newActual),
-              actualPrice3: rupees(newActual),
-            }),
+            sellingPrice1: rupees(newSelling),
+            sellingPrice2: rupees(newSelling),
+            sellingPrice3: rupees(newSelling),
           },
         });
       }
@@ -322,7 +320,7 @@ export const categoryUpdate = async (
 
   const parts = ["Category updated"];
   if (result.movedCount) parts.push(`${result.movedCount} kurti(s) moved to the new name`);
-  parts.push(`prices updated on ${result.pricedCount} kurti(s)`);
+  parts.push(`selling prices updated on ${result.pricedCount} kurti(s)`);
   return { success: parts.join(", "), data: result.category };
 };
 

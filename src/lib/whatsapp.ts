@@ -90,6 +90,8 @@ export type SendTemplateArgs = {
   languageCode?: string;
   /** Ordered values for the template body's {{1}}, {{2}}, ... placeholders */
   bodyParams?: Array<string | number>;
+  /** Uploaded media id, for templates with an image header */
+  headerImageId?: string;
   log?: WhatsAppLogContext;
 };
 
@@ -98,6 +100,7 @@ export async function sendWhatsAppTemplate({
   templateName,
   languageCode,
   bodyParams = [],
+  headerImageId,
   log,
 }: SendTemplateArgs): Promise<WhatsAppSendResult> {
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
@@ -124,14 +127,17 @@ export async function sendWhatsAppTemplate({
     language: { code: languageCode || process.env.WHATSAPP_TEMPLATE_LANG || "en" },
   };
 
-  if (bodyParams.length > 0) {
-    template.components = [
-      {
-        type: "body",
-        parameters: bodyParams.map((value) => ({ type: "text", text: String(value) })),
-      },
-    ];
+  const components: Record<string, any>[] = [];
+  if (headerImageId) {
+    components.push({ type: "header", parameters: [{ type: "image", image: { id: headerImageId } }] });
   }
+  if (bodyParams.length > 0) {
+    components.push({
+      type: "body",
+      parameters: bodyParams.map((value) => ({ type: "text", text: String(value) })),
+    });
+  }
+  if (components.length > 0) template.components = components;
 
   try {
     const response = await fetch(

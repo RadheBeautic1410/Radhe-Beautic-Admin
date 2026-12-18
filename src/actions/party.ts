@@ -104,6 +104,40 @@ export async function getPartiesForManage() {
     }
 }
 
+/** Adds a supplier from the Suppliers page, optionally with its 4-digit label code. */
+export async function createParty(rawName: string, rawCode: string) {
+    const denied = await permissionError("parties.edit");
+    if (denied) return { success: false as const, error: denied.error };
+    const name = String(rawName ?? "").trim().replace(/\s+/g, " ");
+    const code = String(rawCode ?? "").trim();
+    if (!name) return { success: false as const, error: "Enter the supplier name." };
+    if (code && !isValidSupplierCode(code)) {
+        return { success: false as const, error: "The code must be exactly 4 digits." };
+    }
+    try {
+        const existing = await db.party.findFirst({
+            where: { name: { equals: name, mode: "insensitive" } },
+            select: { name: true },
+        });
+        if (existing || (await getPartybyName(name.toLowerCase()))) {
+            return { success: false as const, error: `Supplier ${existing?.name ?? name} already exists.` };
+        }
+        if (code) {
+            const clash = await db.party.findFirst({ where: { code }, select: { name: true } });
+            if (clash) {
+                return { success: false as const, error: `Code ${code} is already used by ${clash.name}.` };
+            }
+        }
+        await db.party.create({
+            data: { name, normalizedLowerCase: name.toLowerCase(), ...(code ? { code } : {}) },
+        });
+        return { success: true as const, name };
+    } catch (error) {
+        console.error("Failed to add party:", error);
+        return { success: false as const, error: "Failed to add the supplier." };
+    }
+}
+
 /** Sets (or, with an empty value, clears) a supplier's 4-digit label code. */
 export async function setPartyCode(id: string, rawCode: string) {
     const denied = await permissionError("parties.edit");

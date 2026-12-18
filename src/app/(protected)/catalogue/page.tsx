@@ -166,6 +166,7 @@ interface Category {
   isVisibleForCustomer?: boolean;
   mrpPercentage?: number;
   description?: string | null;
+  customerDescription?: string | null;
   weight?: number | null;
   bigSizeWeight?: number | null;
 }
@@ -1607,6 +1608,15 @@ const ListPage = () => {
                   </span>
                 </div>
               </div>
+              <PermissionGate permission="catalogue.edit">
+                <div className="col-span-2">
+                  <span className="text-gray-600">Weight:</span>{" "}
+                  <span className="font-medium">
+                    {cat.weight ? `${cat.weight} g` : "-"}
+                    {cat.bigSizeWeight ? ` (Big size: ${cat.bigSizeWeight} g)` : ""}
+                  </span>
+                </div>
+              </PermissionGate>
               <div className="flex items-center gap-4">
                 Stock Ready: {cat.isStockReady ? "Yes" : "No"}
                 <PermissionGate permission="catalogue.manageCategories">{!cat.isStockReady && (
@@ -2266,6 +2276,11 @@ const ListPage = () => {
                         <TableHead className="text-center font-bold text-base">
                           Wallet Discount
                         </TableHead>
+                        <PermissionGate permission="catalogue.edit">
+                          <TableHead className="text-center font-bold text-base">
+                            Weight
+                          </TableHead>
+                        </PermissionGate>
                         <PermissionGate anyOf={CATALOGUE_ADMIN_ACTIONS}>
                           <TableHead className="text-center font-bold text-base">
                             Actions
@@ -2362,6 +2377,16 @@ const ListPage = () => {
                           <TableCell className="text-center">
                             {cat.walletDiscount || 0}
                           </TableCell>
+                          <PermissionGate permission="catalogue.edit">
+                            <TableCell className="text-center whitespace-nowrap">
+                              <div>{cat.weight ? `${cat.weight} g` : "-"}</div>
+                              {cat.bigSizeWeight ? (
+                                <div className="text-xs text-gray-500">
+                                  Big size: {cat.bigSizeWeight} g
+                                </div>
+                              ) : null}
+                            </TableCell>
+                          </PermissionGate>
                           <PermissionGate anyOf={CATALOGUE_ADMIN_ACTIONS}>
                             <TableCell className="text-center">
                               <div className="flex justify-center items-center gap-3">

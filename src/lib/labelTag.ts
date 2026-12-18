@@ -1,12 +1,15 @@
 /**
  * The number printed at the top of a barcode label: the supplier's 4-digit code
- * followed by the purchase price divided by 10 (rounded down, at least 2 digits).
+ * followed by (purchase price + 100) divided by 10, rounded down.
  *
- *   supplier 1245, price 700  -> "124570"
- *   supplier 1245, price 695  -> "124569"
- *   supplier 1245, price 1250 -> "1245125"
- *   supplier 1245, price 85   -> "124508"
+ *   supplier 1245, price 700  -> "124580"
+ *   supplier 1245, price 695  -> "124579"
+ *   supplier 1245, price 1250 -> "1245135"
+ *   supplier 1245, price 85   -> "124518"
  */
+
+/** Added to the purchase price before it is printed, so the label does not show the real cost. */
+export const LABEL_PRICE_MARKUP = 100;
 
 export const SUPPLIER_CODE_PATTERN = /^\d{4}$/;
 
@@ -16,9 +19,8 @@ export const isValidSupplierCode = (code: string): boolean => SUPPLIER_CODE_PATT
 export const priceDigits = (price: string | number | null | undefined): string | null => {
   const n = Number(String(price ?? "").trim());
   if (!Number.isFinite(n)) return null;
-  const tens = Math.floor(n / 10);
-  if (tens <= 0) return null;
-  return String(tens).padStart(2, "0");
+  if (n < 10) return null;
+  return String(Math.floor((n + LABEL_PRICE_MARKUP) / 10));
 };
 
 /** The full tag, or null when the supplier has no valid code or the price is missing. */

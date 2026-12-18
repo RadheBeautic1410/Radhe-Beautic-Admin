@@ -2,11 +2,18 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { getPartiesForManage, setPartyCode } from "@/src/actions/party"
+import { createParty, getPartiesForManage, setPartyCode } from "@/src/actions/party"
 import { useCan } from "@/src/components/auth/permissions-provider"
 import { Button } from "@/src/components/ui/button"
 import { Input } from "@/src/components/ui/input"
-import { RefreshCw, Search } from "lucide-react"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/src/components/ui/dialog"
+import { Plus, RefreshCw, Search } from "lucide-react"
 import { buildLabelTag, isValidSupplierCode } from "@/src/lib/labelTag"
 
 type PartyRow = Awaited<ReturnType<typeof getPartiesForManage>>[number]
@@ -20,6 +27,10 @@ export default function PartiesPage() {
   // Codes being typed, by party id; a row is "dirty" while its draft differs from the saved code
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [savingId, setSavingId] = useState<string | null>(null)
+  const [addOpen, setAddOpen] = useState(false)
+  const [newName, setNewName] = useState("")
+  const [newCode, setNewCode] = useState("")
+  const [adding, setAdding] = useState(false)
 
   const loadData = async () => {
     setLoading(true)
@@ -75,6 +86,38 @@ export default function PartiesPage() {
     }
   }
 
+  const handleAdd = async () => {
+    const code = newCode.trim()
+    if (!newName.trim()) {
+      toast.error("Enter the supplier name.")
+      return
+    }
+    if (code && !isValidSupplierCode(code)) {
+      toast.error("The code must be exactly 4 digits.")
+      return
+    }
+    setAdding(true)
+    try {
+      const res = await createParty(newName, code)
+      if (!res.success) {
+        toast.error(res.error)
+        return
+      }
+      toast.success(`${res.name} added.`)
+      setAddOpen(false)
+      setNewName("")
+      setNewCode("")
+      // Refresh only the list, so codes typed in other rows but not saved yet stay
+      const rows = await getPartiesForManage()
+      if (rows.length) setParties(rows)
+    } catch (err) {
+      console.error(err)
+      toast.error("Something went wrong. Reload the page to check the supplier list.")
+    } finally {
+      setAdding(false)
+    }
+  }
+
   return (
     <div className="min-h-screen w-full bg-gray-50 p-4 pt-16 md:p-6 lg:pt-6 space-y-6 text-left">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5">
@@ -82,20 +125,77 @@ export default function PartiesPage() {
           <h1 className="text-3xl font-bold tracking-tight text-gray-900">Suppliers</h1>
           <p className="text-sm text-gray-500 mt-1">
             Give each supplier a 4-digit code. It is printed at the top of barcode labels, followed by the
-            purchase price ÷ 10.
+            purchase price + ₹100, without the last digit.
           </p>
         </div>
+        <div className="flex items-center gap-2">
         <Button variant="outline" onClick={loadData} disabled={loading} className="flex items-center gap-2">
           <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           Reload
         </Button>
+        {canEdit && (
+          <Button
+            onClick={() => setAddOpen(true)}
+            className="flex items-center gap-2 bg-pink-600 hover:bg-pink-700 text-white font-bold"
+          >
+            <Plus className="w-4 h-4" />
+            Add supplier
+          </Button>
+        )}
+        </div>
       </div>
+
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add supplier</DialogTitle>
+            <DialogDescription>The label code is optional and can be added later.</DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              handleAdd()
+            }}
+          >
+            <label className="block space-y-1 text-sm font-medium text-gray-700">
+              <span>Supplier name</span>
+              <Input
+                autoFocus
+                value={newName}
+                disabled={adding}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewName(e.target.value)}
+              />
+            </label>
+            <label className="block space-y-1 text-sm font-medium text-gray-700">
+              <span>4-digit code (optional)</span>
+              <Input
+                value={newCode}
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="----"
+                disabled={adding}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewCode(e.target.value.replace(/\D/g, ""))}
+                className="w-24 font-mono"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" disabled={adding} onClick={() => setAddOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={adding} className="bg-pink-600 hover:bg-pink-700 text-white font-bold">
+                {adding ? "Adding..." : "Add supplier"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <div className="bg-blue-50 border border-blue-200 p-4 rounded-xl text-xs text-blue-700 leading-relaxed font-semibold">
         <p className="font-bold mb-1">Example: supplier code 1245</p>
         <ul className="list-disc pl-4 space-y-1">
-          <li>Price ₹700 prints <strong>124570</strong>, ₹695 prints <strong>124569</strong></li>
-          <li>Price ₹1250 prints <strong>1245125</strong>, ₹85 prints <strong>124508</strong></li>
+          <li>Price ₹700 prints <strong>124580</strong>, ₹695 prints <strong>124579</strong></li>
+          <li>Price ₹1250 prints <strong>1245135</strong>, ₹85 prints <strong>124518</strong></li>
           <li>Designs from a supplier without a code, or without a purchase price, print the label as before.</li>
         </ul>
       </div>
