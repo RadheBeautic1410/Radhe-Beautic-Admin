@@ -25,6 +25,7 @@ interface Category {
   isStockReady?: boolean;
   isVisibleForCustomer?: boolean;
   description?: string | null;
+  customerDescription?: string | null;
 }
 
 // export async function GET(request: Request) {

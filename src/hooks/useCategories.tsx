@@ -19,6 +19,9 @@ interface Category {
   isStockReady: boolean;
   isVisibleForCustomer?: boolean;
   description?: string | null;
+  customerDescription?: string | null;
+  weight?: number | null;
+  bigSizeWeight?: number | null;
 }
 interface CategoriesPaginationMeta {
   page: number;

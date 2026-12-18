@@ -121,3 +121,53 @@ export const applyTextWatermarkToFile = async (
   });
 };
 
+
+const loadImage = (src: string): Promise<HTMLImageElement> =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Failed to load image"));
+    img.src = src;
+  });
+
+/** The design code as a ready-made label image (data URL) from the render server. */
+export const loadCodeLabel = async (code: string): Promise<HTMLImageElement> => {
+  const res = await fetch(
+    `${process.env.NEXT_PUBLIC_SERVER_URL}/genImg2?text=${encodeURIComponent(code.toUpperCase())}`
+  );
+  if (!res.ok) throw new Error(`Failed to create code label for ${code}`);
+  return loadImage(await res.json());
+};
+
+/**
+ * Stamp a code label on the top-right corner, at the same size and position as
+ * the other catalogue downloads. Returns a JPEG.
+ */
+export const stampCodeLabel = async (
+  image: Blob,
+  label: HTMLImageElement
+): Promise<Blob> => {
+  const objectUrl = URL.createObjectURL(image);
+  try {
+    const img = await loadImage(objectUrl);
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Failed to get canvas context");
+
+    ctx.drawImage(img, 0, 0);
+    const width = canvas.width / 10;
+    ctx.drawImage(label, canvas.width - width - 10, 10, width, canvas.height / 27);
+
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error("Failed to create image"))),
+        "image/jpeg",
+        0.95
+      )
+    );
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+};

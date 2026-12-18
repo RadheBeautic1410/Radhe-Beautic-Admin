@@ -179,7 +179,8 @@ model Category {
   normalizedLowerCase  String  @unique
   code                 String? @unique
   name                 String
-  description          String?
+  description          String? // Shown to resellers
+  customerDescription  String? // Shown to customers
   type                 String?
   kurtiType            String?
   image                String?

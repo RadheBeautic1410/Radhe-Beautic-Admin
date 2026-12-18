@@ -19,7 +19,7 @@ import {
 } from "@/src/components/ui/pagination";
 import { SearchBar } from "@/src/components/Searchbar";
 import { Button } from "@/src/components/ui/button";
-import { Search } from "lucide-react";
+import { Download, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -33,6 +33,7 @@ import { Input } from "@/src/components/ui/input";
 import { Skeleton } from "@/src/components/ui/skeleton";
 import { LOCATION_LABELS, STOCK_LOCATIONS, getLocationQty } from "@/src/lib/godown";
 import { PermissionGate } from "@/src/components/auth/permission-gate";
+import { downloadImagesZip } from "@/src/lib/imageZip";
 import CreateTaskDialog from "@/src/app/(protected)/_components/task/CreateTaskDialog";
 
 function KurtiCardSkeleton() {
@@ -104,6 +105,7 @@ function KurtiListPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [jumpPage, setJumpPage] = useState("");
   const [deletePassword, setDeletePassword] = useState("");
+  const [downloadingImages, setDownloadingImages] = useState(false);
 
   const SIZE_ORDER = [
     "XS",
@@ -260,6 +262,35 @@ function KurtiListPage() {
       setSelectedIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
     } else {
       setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  };
+
+  /** Zip every visible image of the selected designs, with the design code on each. */
+  const handleDownloadSelected = async () => {
+    const toastId = toast.loading("Preparing images...");
+    setDownloadingImages(true);
+    try {
+      const files = kurtiData
+        .filter((k) => selectedIds.includes(k.id))
+        .flatMap((k) =>
+          (k.images || [])
+            .filter((img) => img?.url && !img.is_hidden)
+            .map((img, i) => ({
+              url: img.url as string,
+              code: k.code.toUpperCase(),
+              name: `${k.code.toUpperCase()}_${i + 1}`,
+            }))
+        );
+      await downloadImagesZip(files, {
+        withCode: true,
+        zipName: `${code.toUpperCase()}_selected_with_code_${new Date().toISOString().split("T")[0]}.zip`,
+        toastId,
+      });
+    } catch (err) {
+      console.error(err);
+      toast.error("Download failed", { id: toastId });
+    } finally {
+      setDownloadingImages(false);
     }
   };
 
@@ -565,7 +596,23 @@ function KurtiListPage() {
               </div>
 
               {selectedIds.length > 0 && (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={downloadingImages}
+                    onClick={handleDownloadSelected}
+                    title="Download the selected designs' images with the code on each"
+                    className="bg-white font-bold text-xs flex items-center gap-1"
+                  >
+                    {downloadingImages ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="h-4 w-4" />
+                    )}
+                    Download with code ({selectedIds.length})
+                  </Button>
                   <PermissionGate permission="tasks.create">
                     <CreateTaskDialog
                       scope="KURTI"

@@ -55,6 +55,7 @@ interface Category {
   isStockReady: boolean;
   mrpPercentage?: number;
   description?: string | null;
+  customerDescription?: string | null;
   weight?: number | null;
   bigSizeWeight?: number | null;
 }
@@ -132,6 +133,7 @@ const EditCategoryModal = ({
       kurtiType: category.kurtiType || "",
       mrpPercentage: category.mrpPercentage ?? undefined,
       description: category.description || "",
+      customerDescription: category.customerDescription || "",
     },
   });
 
@@ -159,6 +161,7 @@ const EditCategoryModal = ({
         kurtiType: cat.kurtiType || "",
         mrpPercentage: cat.mrpPercentage ?? undefined,
         description: cat.description || "",
+        customerDescription: cat.customerDescription || "",
       });
     },
     [form]
@@ -203,6 +206,7 @@ const EditCategoryModal = ({
         kurtiType: parsed.data.kurtiType,
         mrpPercentage: parsed.data.mrpPercentage,
         description: parsed.data.description,
+        customerDescription: parsed.data.customerDescription,
         weight: parsed.data.weight,
         bigSizeWeight: parsed.data.bigSizeWeight,
       })
@@ -230,6 +234,7 @@ const EditCategoryModal = ({
               walletDiscount: saved?.walletDiscount ?? category.walletDiscount,
               mrpPercentage: parsed.data.mrpPercentage,
               description: parsed.data.description,
+              customerDescription: parsed.data.customerDescription,
               weight: parsed.data.weight ?? null,
               bigSizeWeight: parsed.data.bigSizeWeight ?? null,
             };
@@ -499,12 +504,30 @@ const EditCategoryModal = ({
               name="description"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Description</FormLabel>
+                  <FormLabel>Reseller Description</FormLabel>
                   <FormControl>
                     <Textarea
                       {...field}
                       disabled={isPending}
-                      placeholder="Enter category description"
+                      placeholder="Enter reseller description"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="customerDescription"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Customer Description</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      disabled={isPending}
+                      placeholder="Enter customer description"
                     />
                   </FormControl>
                   <FormMessage />

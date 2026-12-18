@@ -315,6 +315,7 @@ export const categoryEditSchema = z.object({
   kurtiType: z.string(),
   mrpPercentage: z.number().min(0, "MRP percentage must be zero or more").optional(),
   description: z.string().optional(),
+  customerDescription: z.string().optional(),
   // null = cleared in the form
   weight: z.number().int().min(1, "Weight must be at least 1 gram").nullable().optional(),
   bigSizeWeight: z.number().int().min(1, "Big size weight must be at least 1 gram").nullable().optional(),
