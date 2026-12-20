@@ -128,6 +128,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { name: "All Customers", href: "/all-customers", icon: "👥", roles: [ADMIN] },
       { name: "Phone Contacts", href: "/contacts", icon: "📇", roles: [ADMIN] },
       { name: "WhatsApp Templates", href: "/whatsapp-templates", icon: "💬", roles: [ADMIN] },
+      { name: "WhatsApp Sending", href: "/whatsapp-campaigns", icon: "📣", roles: [ADMIN] },
       { name: "Homepage Sliders", href: "/customer-settings", icon: "⚙️", roles: [ADMIN] },
       { name: "Kurti Types", href: "/kurti-types", icon: "👗", roles: [ADMIN] },
       { name: "Storefront Menu", href: "/storefront-menu", icon: "🧭", roles: [ADMIN] },

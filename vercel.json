@@ -15,12 +15,20 @@
     "src/app/api/cron/reconcile-customer-payments/route.ts": {
       "memory": 1024,
       "maxDuration": 60
+    },
+    "src/app/api/cron/whatsapp-campaigns/route.ts": {
+      "memory": 1024,
+      "maxDuration": 60
     }
   },
   "crons": [
     {
       "path": "/api/cron/reconcile-customer-payments",
       "schedule": "*/15 3-14 * * *"
+    },
+    {
+      "path": "/api/cron/whatsapp-campaigns",
+      "schedule": "*/5 3-14 * * *"
     }
   ]
   

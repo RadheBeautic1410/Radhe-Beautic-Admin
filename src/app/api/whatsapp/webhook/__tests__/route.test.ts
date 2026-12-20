@@ -3,9 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const rows = new Map<string, any>();
+const optOuts = new Map<string, any>();
 
 vi.mock("@/src/lib/db", () => ({
   db: {
+    whatsAppOptOut: {
+      upsert: vi.fn(async ({ where, create }: any) => {
+        if (!optOuts.has(where.phone)) optOuts.set(where.phone, create);
+      }),
+    },
     whatsAppMessage: {
       findUnique: vi.fn(async ({ where }: any) => rows.get(where.waMessageId) ?? null),
       findFirst: vi.fn(async ({ where }: any) =>
@@ -56,6 +62,7 @@ describe("WhatsApp webhook", async () => {
 
   beforeEach(() => {
     rows.clear();
+    optOuts.clear();
     sendText.mockClear();
     process.env.WHATSAPP_APP_SECRET = SECRET;
     process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN = "verify-me";
@@ -69,6 +76,25 @@ describe("WhatsApp webhook", async () => {
 
     const bad = await GET(new NextRequest("https://x/?hub.mode=subscribe&hub.verify_token=nope&hub.challenge=42"));
     expect(bad.status).toBe(403);
+  });
+
+  it("adds people who press Stop offers to the opt-out list and confirms it", async () => {
+    const press = (id: string, from: string) =>
+      event({ messages: [{ id, from, type: "button", button: { text: "Stop offers" } }] });
+    await POST(signedPost(press("in-1", "919876543210")));
+    await POST(signedPost(press("in-1", "919876543210"))); // re-delivered by Meta
+    expect([...optOuts.values()]).toEqual([{ phone: "+919876543210", source: "reply" }]);
+    expect(sendText).toHaveBeenCalledTimes(1);
+    expect(sendText.mock.calls[0][1]).toMatch(/will not get offers/);
+  });
+
+  it("adds people Meta reports as opted out", async () => {
+    await POST(
+      signedPost(
+        event({ statuses: [{ id: "m-1", status: "failed", recipient_id: "919876543210", errors: [{ code: 131050 }] }] })
+      )
+    );
+    expect(optOuts.get("+919876543210")?.source).toBe("meta");
   });
 
   it("rejects a POST with a wrong signature", async () => {

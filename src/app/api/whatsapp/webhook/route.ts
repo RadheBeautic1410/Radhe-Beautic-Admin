@@ -7,7 +7,7 @@
  *     along sent -> delivered -> read, or to failed with Meta's error code and reason.
  *   - messages[]: a customer wrote to the notifications number. Nobody reads that inbox, so
  *     the message is saved and the customer gets one auto-reply (at most once per 24 hours)
- *     pointing them to the help number.
+ *     pointing them to the help number. "Stop offers" / "stop" adds them to WhatsAppOptOut.
  *
  * Env: WHATSAPP_WEBHOOK_VERIFY_TOKEN (any secret string, also typed into the Meta app),
  *      WHATSAPP_APP_SECRET (Meta app > App settings > Basic), WHATSAPP_AUTO_REPLY_TEXT (optional).
@@ -17,6 +17,8 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/src/lib/db";
 import { sendWhatsAppText } from "@/src/lib/whatsapp";
+import { OPTED_OUT_CODE, isStopRequest } from "@/src/lib/whatsapp-campaigns";
+import { addOptOut } from "@/src/lib/whatsapp-opt-out";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +26,8 @@ export const dynamic = "force-dynamic";
 const DEFAULT_AUTO_REPLY =
   "Thank you for messaging Radhe Beautic. This number only sends order updates and replies here are not read. " +
   "For any help, please WhatsApp us on +91 96242 81353.";
+
+const STOP_REPLY = "Done. You will not get offers from us any more. You will still get updates about your own orders.";
 
 const AUTO_REPLY_EVERY_MS = 24 * 60 * 60 * 1000;
 
@@ -104,6 +108,10 @@ async function handleStatus(status: any) {
           errorDetail: err?.error_data?.details ?? null,
         }
       : {};
+
+  if (next === "failed" && err?.code === OPTED_OUT_CODE && status.recipient_id) {
+    await addOptOut(String(status.recipient_id), "meta");
+  }
 
   const existing = await db.whatsAppMessage.findUnique({
     where: { waMessageId },
@@ -192,6 +200,12 @@ async function handleInbound(message: any, contacts: any[] | undefined) {
     });
   } catch {
     // Unique waMessageId: Meta re-delivered an event we already handled, so don't reply twice.
+    return;
+  }
+
+  if (["text", "button", "interactive"].includes(message.type) && isStopRequest(text) && (await addOptOut(from, "reply"))) {
+    const stopped = await sendWhatsAppText(`+${from}`, STOP_REPLY, { kind: "optOutReply" });
+    if (!stopped.success) console.error("[WhatsAppWebhook] Opt-out reply failed:", { to: from, error: stopped.error });
     return;
   }
 

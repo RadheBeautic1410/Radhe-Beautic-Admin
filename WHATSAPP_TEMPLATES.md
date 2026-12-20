@@ -53,10 +53,9 @@ WhatsApp Manager.
 No database change. Uses `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`, which must be set on the admin
 app's hosting. `WHATSAPP_BUSINESS_ACCOUNT_ID` is optional (defaults to our account, 2989919091357461).
 
-## Next: part 2, bulk sending
+## Bulk sending
 
-Not built. Contact groups as the audience, daily limits, an automatic "Stop offers" opt-out list, and results.
-Start after both Meta fixes above. `scripts/whatsapp-campaign.mjs` has batching and no-double-send logic to reuse.
+Built on 2026-12-18 as its own page, WhatsApp Sending. See `WHATSAPP_SENDING.md`.
 
 ## Log
 
