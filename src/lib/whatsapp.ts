@@ -52,6 +52,10 @@ export type WhatsAppSendResult = {
   /** true when the send was intentionally skipped (missing config / phone) */
   skipped?: boolean;
   error?: string;
+  /** Meta's error code, when Meta answered with one */
+  errorCode?: number;
+  /** true when the request was cut off, so the message may still have been sent */
+  unclear?: boolean;
 };
 
 /**
@@ -92,6 +96,8 @@ export type SendTemplateArgs = {
   bodyParams?: Array<string | number>;
   /** Uploaded media id, for templates with an image header */
   headerImageId?: string;
+  /** Give up waiting for Meta after this long (default: no limit) */
+  timeoutMs?: number;
   log?: WhatsAppLogContext;
 };
 
@@ -101,6 +107,7 @@ export async function sendWhatsAppTemplate({
   languageCode,
   bodyParams = [],
   headerImageId,
+  timeoutMs,
   log,
 }: SendTemplateArgs): Promise<WhatsAppSendResult> {
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
@@ -155,6 +162,7 @@ export async function sendWhatsAppTemplate({
           type: "template",
           template,
         }),
+        signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
       }
     );
 
@@ -168,7 +176,8 @@ export async function sendWhatsAppTemplate({
         status: response.status,
         error: result?.error ?? result,
       });
-      return { success: false, error: message };
+      const errorCode = typeof result?.error?.code === "number" ? result.error.code : undefined;
+      return { success: false, error: message, errorCode, unclear: response.status >= 500 && !errorCode };
     }
 
     const messageId = result?.messages?.[0]?.id;
@@ -177,7 +186,7 @@ export async function sendWhatsAppTemplate({
     return { success: true, messageId };
   } catch (error: any) {
     console.error("[WhatsApp] Template send threw:", error?.message || error);
-    return { success: false, error: error?.message || "whatsapp_request_failed" };
+    return { success: false, unclear: true, error: error?.message || "whatsapp_request_failed" };
   }
 }
 

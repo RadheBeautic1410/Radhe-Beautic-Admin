@@ -47,6 +47,8 @@ export type AccountHealth = {
   newName: string | null;
   newNameStatus: string | null;
   webhookSubscribed: boolean | null;
+  /** How many people we may message in 24 hours, e.g. "TIER_2K" */
+  messagingLimit: string | null;
 };
 
 export const TEMPLATE_LANGUAGES = [
@@ -120,19 +122,19 @@ export const buildTemplateComponents = (d: TemplateDraft, headerHandle?: string)
 export const findComponent = (t: Pick<MetaTemplate, "components">, type: string) =>
   (t.components || []).find((c) => c.type?.toUpperCase() === type);
 
-/** Why this template cannot be test-sent from the page, or null when it can. */
+/** Why this template cannot be sent from the admin pages, or null when it can. */
 export const testSendProblem = (t: MetaTemplate): string | null => {
-  if (t.category !== "MARKETING") return "Only marketing templates can be tested here.";
+  if (t.category !== "MARKETING") return "Only marketing templates can be sent from here.";
   if (t.status !== "APPROVED") return "Meta has not approved this template yet.";
   const header = findComponent(t, "HEADER");
   if (header && !["TEXT", "IMAGE"].includes(String(header.format).toUpperCase())) {
-    return "Templates with a video or document header cannot be tested here.";
+    return "Templates with a video or document header cannot be sent from here.";
   }
   const texts = (t.components || []).flatMap((c) => [
     c.text,
     ...(c.buttons || []).flatMap((b) => [b.text, b.url]),
   ]);
-  if (texts.some((x) => x?.includes("{{"))) return "Templates with variables cannot be tested here.";
+  if (texts.some((x) => x?.includes("{{"))) return "Templates with variables cannot be sent from here.";
   return null;
 };
 
@@ -152,5 +154,6 @@ export const readAccountHealth = (phone: any): AccountHealth => {
     webhookSubscribed: app
       ? !(app.additional_info ?? []).some((s: string) => /not subscribed to the message/i.test(String(s)))
       : null,
+    messagingLimit: phone?.whatsapp_business_manager_messaging_limit ?? null,
   };
 };

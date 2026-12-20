@@ -2,6 +2,7 @@
 
 import { db } from "@/src/lib/db";
 import { permissionError } from "@/src/lib/permissions/server";
+import { offersByPhoneKey, phoneKeysSentTemplate, sentTemplateNames } from "@/src/lib/contact-offers";
 import { NO_GROUP, formatPhone, isValidPhone, phoneKey } from "@/src/lib/phone-contacts";
 
 // The admin's phone book (Google Contacts export), sorted into groups such as
@@ -11,6 +12,8 @@ export type ContactFilter = {
   search?: string;
   /** "" = all groups, NO_GROUP = contacts without a group, otherwise a group name. */
   group?: string;
+  /** Only contacts this WhatsApp template was sent to, or (sent: false) was not sent to. */
+  offer?: { template: string; sent: boolean } | null;
 };
 
 /** Bulk actions work on ticked rows, or on every contact the current filter shows. */
@@ -36,7 +39,7 @@ const IMPORT_BATCH_MAX = 1000;
 
 const cleanGroup = (g?: string | null) => (g ?? "").trim().replace(/\s+/g, " ") || null;
 
-const buildWhere = (filter: ContactFilter = {}) => {
+const buildWhere = async (filter: ContactFilter = {}) => {
   const and: any[] = [];
   const group = filter.group ?? "";
   if (group === NO_GROUP) and.push({ OR: [{ group: null }, { group: { isSet: false } }] });
@@ -55,10 +58,14 @@ const buildWhere = (filter: ContactFilter = {}) => {
     }
     and.push({ OR: or });
   }
+  if (filter.offer?.template) {
+    const keys = await phoneKeysSentTemplate(filter.offer.template);
+    and.push({ phoneKey: filter.offer.sent ? { in: keys } : { notIn: keys } });
+  }
   return and.length ? { AND: and } : {};
 };
 
-const targetWhere = (target: ContactTarget) =>
+const targetWhere = async (target: ContactTarget) =>
   "ids" in target ? { id: { in: target.ids.filter(Boolean) } } : buildWhere(target.filter);
 
 const cleanInput = (input: ContactInput) => {
@@ -92,14 +99,16 @@ export const getContacts = async (filter: ContactFilter = {}, page = 1, pageSize
 
   const take = Math.min(Math.max(1, Math.floor(pageSize)), PAGE_SIZE_MAX);
   const skip = (Math.max(1, Math.floor(page)) - 1) * take;
-  const where = buildWhere(filter);
+  const where = await buildWhere(filter);
 
-  const [contacts, total, grouped, all] = await Promise.all([
+  const [contacts, total, grouped, all, templates] = await Promise.all([
     db.phoneContact.findMany({ where, orderBy: [{ name: "asc" }, { phone: "asc" }], skip, take }),
     db.phoneContact.count({ where }),
     db.phoneContact.groupBy({ by: ["group"], _count: { _all: true } }),
     db.phoneContact.count(),
+    sentTemplateNames(),
   ]);
+  const offers = await offersByPhoneKey(contacts.map((c) => c.phoneKey));
 
   // Counts per group for the filter chips (ignoring the search box and group filter).
   const groupCounts: Record<string, number> = {};
@@ -107,7 +116,7 @@ export const getContacts = async (filter: ContactFilter = {}, page = 1, pageSize
     const key = g.group || NO_GROUP;
     groupCounts[key] = (groupCounts[key] ?? 0) + g._count._all;
   }
-  return { contacts, total, groupCounts, all };
+  return { contacts, total, groupCounts, all, templates, offers };
 };
 
 export const saveContact = async (id: string | null, input: ContactInput) => {
@@ -135,7 +144,7 @@ export const setContactsGroup = async (target: ContactTarget, group: string | nu
   const denied = await permissionError("contacts.edit");
   if (denied) return { error: denied.error };
   try {
-    const res = await db.phoneContact.updateMany({ where: targetWhere(target), data: { group: cleanGroup(group) } });
+    const res = await db.phoneContact.updateMany({ where: await targetWhere(target), data: { group: cleanGroup(group) } });
     return { success: `${res.count} contact(s) updated`, count: res.count };
   } catch (error: any) {
     console.error("Error setting contact group:", error);
@@ -147,7 +156,7 @@ export const deleteContacts = async (target: ContactTarget) => {
   const denied = await permissionError("contacts.delete");
   if (denied) return { error: denied.error };
   try {
-    const res = await db.phoneContact.deleteMany({ where: targetWhere(target) });
+    const res = await db.phoneContact.deleteMany({ where: await targetWhere(target) });
     return { success: `${res.count} contact(s) deleted`, count: res.count };
   } catch (error: any) {
     console.error("Error deleting contacts:", error);
@@ -202,9 +211,9 @@ export const exportContacts = async (filter: ContactFilter = {}) => {
   const denied = await permissionError("contacts.export");
   if (denied) return { error: denied.error };
   const contacts = await db.phoneContact.findMany({
-    where: buildWhere(filter),
+    where: await buildWhere(filter),
     orderBy: [{ name: "asc" }, { phone: "asc" }],
-    select: { name: true, phone: true, otherPhones: true, organization: true, group: true, notes: true },
+    select: { name: true, phone: true, phoneKey: true, otherPhones: true, organization: true, group: true, notes: true },
   });
-  return { contacts };
+  return { contacts, offers: await offersByPhoneKey(contacts.map((c) => c.phoneKey)) };
 };

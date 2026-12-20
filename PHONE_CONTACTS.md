@@ -23,6 +23,11 @@ so contacts can be ticked, sorted into groups and filtered by group.
 - Each row's group can also be changed in place; the pencil edits name, numbers, org, notes.
 - **Download CSV** of the current filter. Numbers are written as `+91 93168 05311` so Excel
   keeps them as text (no `9.2E+11`).
+- **WhatsApp templates** column: every offer template sent to the contact's main number, with the date and Sent /
+  Delivered / Read / Failed / Not sure. The filter next to the search shows who got a template, or who did not; it
+  works together with the groups, bulk actions and the CSV (column "WhatsApp Templates"). It covers messages sent from
+  the WhatsApp Sending page and test sends from WhatsApp Templates, not `scripts/whatsapp-campaign.mjs` or WhatsApp
+  Manager. A failed message counts as not sent. Order messages are not listed. Code: `src/lib/contact-offers.ts`.
 
 ## Files
 

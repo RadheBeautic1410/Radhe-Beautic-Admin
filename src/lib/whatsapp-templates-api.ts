@@ -16,7 +16,15 @@ const GRAPH = "https://graph.facebook.com/v20.0";
 const WABA_ID = process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || "2989919091357461";
 
 /** An error whose message can be shown to the user. */
-export class MetaError extends Error {}
+export class MetaError extends Error {
+  constructor(
+    message: string,
+    /** true when Meta itself had a problem, so the same call may work later */
+    readonly temporary = false
+  ) {
+    super(message);
+  }
+}
 
 const config = () => {
   const token = process.env.WHATSAPP_ACCESS_TOKEN;
@@ -35,7 +43,10 @@ const graph = async (path: string, init: RequestInit = {}, auth = "Bearer"): Pro
   const json = await res.json().catch(() => null);
   if (!res.ok || json?.error) {
     console.error("[WhatsAppTemplates] Meta error:", path.split("?")[0], json?.error ?? res.status);
-    throw new MetaError(json?.error?.error_user_msg || json?.error?.message || `Meta returned an error (${res.status})`);
+    throw new MetaError(
+      json?.error?.error_user_msg || json?.error?.message || `Meta returned an error (${res.status})`,
+      res.status >= 500 || json?.error?.is_transient === true
+    );
   }
   return json;
 };
@@ -65,9 +76,21 @@ export const getTemplate = async (id: string): Promise<MetaTemplate> => {
 export const getAccountHealth = async (): Promise<AccountHealth> =>
   readAccountHealth(
     await graph(
-      `${config().phoneNumberId}?fields=display_phone_number,verified_name,name_status,new_display_name,new_name_status,quality_rating,health_status`
+      `${config().phoneNumberId}?fields=display_phone_number,verified_name,name_status,new_display_name,new_name_status,quality_rating,health_status,whatsapp_business_manager_messaging_limit`
     )
   );
+
+export type CostPoint = { start: number; pricing_category: string; volume: number; cost: number };
+
+/** What Meta charged per day and message category, in the account's currency (INR), before GST. */
+export const getDailyCosts = async (from: Date, to: Date): Promise<CostPoint[]> => {
+  const seconds = (d: Date) => Math.floor(d.getTime() / 1000);
+  const field =
+    `pricing_analytics.start(${seconds(from)}).end(${seconds(to)})` +
+    '.granularity(DAILY).dimensions(["PRICING_CATEGORY"])';
+  const account = await graph(`${WABA_ID}?fields=${encodeURIComponent(field)}`);
+  return (account.pricing_analytics?.data ?? []).flatMap((d: any) => d.data_points ?? []);
+};
 
 /** Uploads the sample image a template is reviewed with; returns its handle. */
 export const uploadSampleImage = async (file: File): Promise<string> => {
@@ -107,7 +130,7 @@ export const headerImageMediaId = async (template: MetaTemplate): Promise<string
   if (header?.format?.toUpperCase() !== "IMAGE") return undefined;
   const url = header.example?.header_handle?.[0];
   const image = url ? await fetch(url, { cache: "no-store" }).catch(() => null) : null;
-  if (!image?.ok) throw new MetaError("Could not load this template's image from Meta.");
+  if (!image?.ok) throw new MetaError("Could not load this template's image from Meta.", true);
   const blob = await image.blob();
   const form = new FormData();
   form.append("messaging_product", "whatsapp");

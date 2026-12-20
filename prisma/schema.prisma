@@ -1153,6 +1153,56 @@ model WhatsAppMessage {
   @@index([phone, createdAt])
   @@index([orderRef])
   @@index([status, createdAt])
+  @@index([kind, templateName])
+}
+
+// One bulk send of an approved marketing template (admin page /whatsapp-campaigns).
+model WhatsAppCampaign {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  templateId       String
+  templateName     String
+  language         String
+  audience         String // what was chosen, e.g. "Group: Reseller" or "File: list.xlsx"
+  status           String // PREPARING | RUNNING | PAUSED | STOPPED | COMPLETED
+  dailyLimit       Int
+  total            Int
+  headerImageId    String? // uploaded Meta media id, refreshed before it expires
+  headerImageAt    DateTime?
+  lastError        String? // why it was paused
+  lockedUntil      DateTime? // held by the one process that is sending
+  createdByName    String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+// One number in a campaign. UNKNOWN = the request was cut off, so the message may have
+// arrived; it is never sent again.
+model WhatsAppCampaignRecipient {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  campaignId   String    @db.ObjectId
+  templateName String
+  phone        String // +91XXXXXXXXXX
+  status       String // PENDING | SENDING | SENT | FAILED | SKIPPED | UNKNOWN
+  attempts     Int       @default(0)
+  error        String?
+  sentAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([campaignId, phone])
+  @@index([campaignId, status])
+  @@index([phone, templateName])
+  @@index([sentAt])
+}
+
+// People who asked not to get offers. Order updates are still sent to them.
+model WhatsAppOptOut {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  phone     String   @unique // +91XXXXXXXXXX
+  source    String // "reply" | "meta" | "staff"
+  createdAt DateTime @default(now())
 }
 
 // One status change on a Task (who moved it, when, and their note).

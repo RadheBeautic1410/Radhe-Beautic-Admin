@@ -79,6 +79,7 @@ const ADDED_2026_12_03 = "2026-12-03T00:00:00.000Z";
 const ADDED_2026_12_02 = "2026-12-02T00:00:00.000Z";
 const ADDED_2026_12_09 = "2026-12-09T00:00:00.000Z";
 const ADDED_2026_12_16 = "2026-12-16T00:00:00.000Z";
+const ADDED_2026_12_18 = "2026-12-18T00:00:00.000Z";
 const addedAt = (at: string) => (action: ActionDef): ActionDef => ({ ...action, since: at });
 
 export const MODULES: ModuleDef[] = [
@@ -373,6 +374,13 @@ export const MODULES: ModuleDef[] = [
       create(),
       special("sendTest", "Send a test message", [ADMIN]),
     ].map(addedAt(ADDED_2026_12_16)),
+  },
+  {
+    key: "whatsappCampaigns",
+    label: "WhatsApp Sending",
+    group: "Customer",
+    menu: "/whatsapp-campaigns",
+    actions: [view(), special("send", "Send to many people", [ADMIN])].map(addedAt(ADDED_2026_12_18)),
   },
   {
     key: "homepageSliders",
