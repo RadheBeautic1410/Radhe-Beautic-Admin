@@ -22,6 +22,7 @@ export type Contact = {
   id: string
   name: string
   phone: string
+  phoneKey: string
   otherPhones: string[]
   organization: string
   group: string | null

@@ -43,3 +43,31 @@ export const splitPhones = (raw: string): string[] =>
     .split(/:::|,|;|\//)
     .map((p) => p.trim())
     .filter(isValidPhone);
+
+/** A WhatsApp template sent to a contact. `at` is an ISO time. */
+export type ContactOffer = { template: string; status: string; at: string };
+
+/** One line per template for each contact (by phoneKey), newest first. A message that went out beats a failed try. */
+export const mergeOffers = (
+  rows: { phone: string; template: string; status: string; at: Date }[]
+): Record<string, ContactOffer[]> => {
+  const byContact: Record<string, ContactOffer[]> = {};
+  const failed = (status: string) => Number(status === "failed");
+  const sorted = [...rows].sort((a, b) => failed(a.status) - failed(b.status) || b.at.getTime() - a.at.getTime());
+  for (const r of sorted) {
+    const offers = (byContact[phoneKey(r.phone)] ??= []);
+    if (!offers.some((o) => o.template === r.template)) {
+      offers.push({ template: r.template, status: r.status, at: r.at.toISOString() });
+    }
+  }
+  for (const offers of Object.values(byContact)) offers.sort((a, b) => b.at.localeCompare(a.at));
+  return byContact;
+};
+
+const OFFER_STATUS: Record<string, string> = {
+  delivered: "Delivered",
+  read: "Read",
+  failed: "Failed",
+  unknown: "Not sure if it arrived",
+};
+export const offerStatusLabel = (status: string) => OFFER_STATUS[status] ?? "Sent";

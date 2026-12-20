@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPhone, phoneKey, splitPhones } from "@/src/lib/phone-contacts";
+import { formatPhone, mergeOffers, phoneKey, splitPhones } from "@/src/lib/phone-contacts";
 import { csvToContacts, parseCsv, toCsv } from "@/src/app/(protected)/contacts/_components/csv";
 
 describe("phone numbers", () => {
@@ -56,3 +56,20 @@ describe("contacts CSV", () => {
     expect(parseCsv(text)).toEqual([["Name", "Notes"], ['A "B"', "x,y"]]);
   });
 });
+
+describe("mergeOffers", () => {
+  it("lists each template once per contact, newest first, and prefers a message that went out", () => {
+    const at = (day: number) => new Date(Date.UTC(2026, 11, day))
+    const offers = mergeOffers([
+      { phone: "919876543210", template: "diwali", status: "read", at: at(1) },
+      { phone: "+919876543210", template: "diwali", status: "failed", at: at(5) },
+      { phone: "919876543210", template: "wedding", status: "failed", at: at(3) },
+      { phone: "919876543211", template: "wedding", status: "sent", at: at(4) },
+    ])
+    expect(offers["9876543210"].map((o) => [o.template, o.status])).toEqual([
+      ["wedding", "failed"],
+      ["diwali", "read"],
+    ])
+    expect(offers["9876543211"]).toHaveLength(1)
+  })
+})

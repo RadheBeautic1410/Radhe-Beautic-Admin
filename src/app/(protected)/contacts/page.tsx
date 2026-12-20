@@ -29,16 +29,54 @@ import {
 } from "@/src/components/ui/table"
 import { ChevronLeft, ChevronRight, Download, Pencil, Plus, RefreshCw, Search, Trash2, Upload, X } from "lucide-react"
 import { useCan } from "@/src/components/auth/permissions-provider"
-import { DEFAULT_CONTACT_GROUPS, NO_GROUP } from "@/src/lib/phone-contacts"
+import { DEFAULT_CONTACT_GROUPS, NO_GROUP, type ContactOffer, offerStatusLabel } from "@/src/lib/phone-contacts"
+import { formatISTDate } from "@/src/lib/ist"
 import { ContactDialog, type Contact } from "./_components/contact-dialog"
 import { ImportDialog } from "./_components/import-dialog"
 import { GroupPicker } from "./_components/group-picker"
 import { downloadText, toCsv } from "./_components/csv"
 
 const PAGE_SIZE = 1000
+const OFFERS_SHOWN = 2
 
 /** "+919316805311" -> "+91 93168 05311": readable, and Excel keeps it as text. */
 const spacedPhone = (p: string) => (/^\+91\d{10}$/.test(p) ? `+91 ${p.slice(3, 8)} ${p.slice(8)}` : p)
+
+const offerStyle = (status: string) =>
+  status === "failed" ? "text-red-700" : status === "unknown" ? "text-amber-700" : "text-green-700"
+
+const OfferLine = ({ offer }: { offer: ContactOffer }) => (
+  <li>
+    <span className="block break-all text-gray-900">{offer.template}</span>
+    <span className={`text-xs ${offerStyle(offer.status)}`}>
+      {offerStatusLabel(offer.status)} · {formatISTDate(offer.at)}
+    </span>
+  </li>
+)
+
+/** Templates sent to one contact, newest first; older ones open on click. */
+const OfferCell = ({ offers = [] }: { offers?: ContactOffer[] }) =>
+  offers.length === 0 ? (
+    <span className="text-gray-500">None</span>
+  ) : (
+    <div className="space-y-1 text-sm">
+      <ul className="space-y-1">
+        {offers.slice(0, OFFERS_SHOWN).map((o) => (
+          <OfferLine key={o.template} offer={o} />
+        ))}
+      </ul>
+      {offers.length > OFFERS_SHOWN && (
+        <details>
+          <summary className="cursor-pointer text-xs text-gray-600">{offers.length - OFFERS_SHOWN} more</summary>
+          <ul className="mt-1 space-y-1">
+            {offers.slice(OFFERS_SHOWN).map((o) => (
+              <OfferLine key={o.template} offer={o} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  )
 
 export default function PhoneContactsPage() {
   const canCreate = useCan("contacts.create")
@@ -53,6 +91,10 @@ export default function PhoneContactsPage() {
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
   const [group, setGroup] = useState("")
+  // "" = no template filter, otherwise "sent:<template>" or "not:<template>"
+  const [offer, setOffer] = useState("")
+  const [templates, setTemplates] = useState<string[]>([])
+  const [offers, setOffers] = useState<Record<string, ContactOffer[]>>({})
   const [searchInput, setSearchInput] = useState("")
   const [search, setSearch] = useState("")
 
@@ -65,13 +107,21 @@ export default function PhoneContactsPage() {
   const [editing, setEditing] = useState<Contact | "new" | null>(null)
   const [importing, setImporting] = useState(false)
 
-  const filter = useMemo(() => ({ search, group }), [search, group])
+  const filter = useMemo(
+    () => ({
+      search,
+      group,
+      offer: offer ? { sent: offer.startsWith("sent:"), template: offer.slice(offer.indexOf(":") + 1) } : null,
+    }),
+    [search, group, offer]
+  )
   const lastRequest = useRef(0)
 
   // A new filter starts from page 1 with nothing ticked.
-  const changeFilter = useCallback((next: { search?: string; group?: string }) => {
+  const changeFilter = useCallback((next: { search?: string; group?: string; offer?: string }) => {
     if (next.search !== undefined) setSearch(next.search)
     if (next.group !== undefined) setGroup(next.group)
+    if (next.offer !== undefined) setOffer(next.offer)
     setPage(1)
     setSelected(new Set())
     setAllMatching(false)
@@ -96,6 +146,8 @@ export default function PhoneContactsPage() {
         setTotal(res.total)
         setAll(res.all)
         setGroupCounts(res.groupCounts)
+        setTemplates(res.templates)
+        setOffers(res.offers)
       }
     } catch (e) {
       console.error(e)
@@ -185,11 +237,14 @@ export default function PhoneContactsPage() {
       c.organization,
       c.group ?? "",
       c.notes ?? "",
+      (res.offers[c.phoneKey] ?? [])
+        .map((o) => `${o.template} (${offerStatusLabel(o.status)} ${formatISTDate(o.at)})`)
+        .join(", "),
     ])
     const name = group === NO_GROUP ? "no-group" : group || "all"
     downloadText(
       `contacts-${name.toLowerCase().replace(/\s+/g, "-")}.csv`,
-      toCsv([["Name", "Mobile Number", "Other Numbers", "Organization", "Group", "Notes"], ...rows])
+      toCsv([["Name", "Mobile Number", "Other Numbers", "Organization", "Group", "Notes", "WhatsApp Templates"], ...rows])
     )
   }
 
@@ -250,14 +305,40 @@ export default function PhoneContactsPage() {
         ))}
       </div>
 
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-        <Input
-          placeholder="Search name, number or organization"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          className="pl-9"
-        />
+      <div className="flex flex-col gap-3 md:flex-row">
+        <div className="relative w-full max-w-md">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <Input
+            placeholder="Search name, number or organization"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        {templates.length > 0 && (
+          <select
+            aria-label="Filter by WhatsApp template"
+            className="h-9 w-full max-w-md rounded-md border border-gray-300 bg-white px-3 text-sm md:w-auto"
+            value={offer}
+            onChange={(e) => changeFilter({ offer: e.target.value })}
+          >
+            <option value="">Any WhatsApp template</option>
+            <optgroup label="Sent">
+              {templates.map((t) => (
+                <option key={t} value={`sent:${t}`}>
+                  Sent: {t}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Not sent">
+              {templates.map((t) => (
+                <option key={t} value={`not:${t}`}>
+                  Not sent: {t}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        )}
       </div>
 
       {selectedCount > 0 && (canEdit || canDelete) && (
@@ -288,7 +369,7 @@ export default function PhoneContactsPage() {
         <p className="text-sm text-gray-700">
           All {contacts.length} on this page are ticked.{" "}
           <button className="font-medium text-pink-700 underline" onClick={() => setAllMatching(true)}>
-            Select all {total.toLocaleString("en-IN")} {group || search ? "matching " : ""}contacts
+            Select all {total.toLocaleString("en-IN")} {group || search || offer ? "matching " : ""}contacts
           </button>
         </p>
       )}
@@ -319,6 +400,7 @@ export default function PhoneContactsPage() {
                 <TableHead>Mobile Number</TableHead>
                 <TableHead>Organization</TableHead>
                 <TableHead>Group</TableHead>
+                <TableHead className="min-w-[180px]">WhatsApp templates</TableHead>
                 {canEdit && <TableHead className="w-12" />}
               </TableRow>
             </TableHeader>
@@ -350,6 +432,9 @@ export default function PhoneContactsPage() {
                       ) : (
                         c.group ?? <span className="text-gray-400">-</span>
                       )}
+                    </TableCell>
+                    <TableCell>
+                      <OfferCell offers={offers[c.phoneKey]} />
                     </TableCell>
                     {canEdit && (
                       <TableCell>
