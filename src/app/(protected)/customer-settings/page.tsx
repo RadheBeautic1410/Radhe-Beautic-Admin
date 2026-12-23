@@ -1,18 +1,20 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { uploadImage, removeImage } from "@/src/lib/upload"
-import { 
-  getHomepageSliders, 
-  addHomepageSlider, 
+import {
+  getHomepageSliders,
+  addHomepageSlider,
+  updateHomepageSlider,
   deleteHomepageSlider,
   type SliderPanel
 } from "@/src/actions/customer-settings"
+import { useCan } from "@/src/components/auth/permissions-provider"
 import { Button } from "@/src/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/src/components/ui/card"
 import { Input } from "@/src/components/ui/input"
 import { Label } from "@/src/components/ui/label"
-import { Image as ImageIcon, Trash2, Plus, RefreshCw } from "lucide-react"
+import { Image as ImageIcon, Trash2, Plus, RefreshCw, Pencil, Save, X } from "lucide-react"
 
 const PANELS: { value: SliderPanel; label: string; description: string }[] = [
   { value: "customer", label: "Customer Storefront", description: "customer storefront homepage" },
@@ -33,6 +35,38 @@ export default function CustomerSettingsPage() {
   const [isUploading, setIsUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState("")
 
+  // Edit mode: the banner being changed fills the same form. New files replace
+  // its images; with no new file the current image stays.
+  const canEdit = useCan("homepageSliders.edit")
+  const [editing, setEditing] = useState<any | null>(null)
+  const [removeMobile, setRemoveMobile] = useState(false)
+  const formRef = useRef<HTMLDivElement>(null)
+
+  const resetForm = () => {
+    setEditing(null)
+    setRemoveMobile(false)
+    setDesktopFile(null)
+    setMobileFile(null)
+    setTitle("")
+    setSubtitle("")
+  }
+
+  const startEdit = (slider: any) => {
+    setEditing(slider)
+    setRemoveMobile(false)
+    setDesktopFile(null)
+    setMobileFile(null)
+    setTitle(slider.title || "")
+    setSubtitle(slider.subtitle || "")
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
+
+  // Leaving the panel drops an edit in progress: the banner belongs to the other list.
+  useEffect(() => {
+    resetForm()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panel])
+
   const loadData = async () => {
     setLoading(true)
     try {
@@ -50,8 +84,67 @@ export default function CustomerSettingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panel])
 
+  const handleUpdateSlider = async () => {
+    const slider = editing
+    setIsUploading(true)
+    const uploaded: string[] = []
+    try {
+      const data: Parameters<typeof updateHomepageSlider>[1] = {
+        title: title.trim() || null,
+        subtitle: subtitle.trim() || null,
+      }
+
+      if (desktopFile) {
+        setUploadProgress("Uploading new desktop banner...")
+        const res = await uploadImage(desktopFile)
+        uploaded.push(res.path)
+        data.imageUrl = res.url
+        data.imagePath = res.path
+      }
+
+      if (mobileFile) {
+        setUploadProgress("Uploading new mobile banner...")
+        const res = await uploadImage(mobileFile)
+        uploaded.push(res.path)
+        data.mobileUrl = res.url
+        data.mobilePath = res.path
+      } else if (removeMobile) {
+        data.mobileUrl = null
+        data.mobilePath = null
+      }
+
+      setUploadProgress("Saving changes...")
+      const saveRes = await updateHomepageSlider(slider.id, data, panel)
+      if (!saveRes.success) {
+        await Promise.all(uploaded.map((p) => removeImage(p).catch(() => {})))
+        alert(saveRes.error || "Failed to update slider banner.")
+        return
+      }
+
+      // Saved: the replaced images are no longer used anywhere.
+      const old: string[] = []
+      if (desktopFile && slider.imagePath) old.push(slider.imagePath)
+      if ((mobileFile || removeMobile) && slider.mobilePath) old.push(slider.mobilePath)
+      await Promise.all(old.map((p) => removeImage(p).catch(() => {})))
+
+      resetForm()
+      loadData()
+    } catch (err) {
+      console.error(err)
+      await Promise.all(uploaded.map((p) => removeImage(p).catch(() => {})))
+      alert("Update failed. Please try again.")
+    } finally {
+      setIsUploading(false)
+      setUploadProgress("")
+    }
+  }
+
   const handleAddSlider = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (editing) {
+      await handleUpdateSlider()
+      return
+    }
     if (!desktopFile) {
       alert("Please select a desktop banner image.")
       return
@@ -87,11 +180,7 @@ export default function CustomerSettingsPage() {
       }, panel)
 
       if (saveRes.success) {
-        // Reset states
-        setDesktopFile(null)
-        setMobileFile(null)
-        setTitle("")
-        setSubtitle("")
+        resetForm()
         loadData()
       } else {
         alert(saveRes.error || "Failed to add slider banner.")
@@ -119,6 +208,7 @@ export default function CustomerSettingsPage() {
 
       // Remove from DB
       await deleteHomepageSlider(slider.id, panel)
+      if (editing?.id === slider.id) resetForm()
       loadData()
     } catch (err) {
       console.error(err)
@@ -180,11 +270,15 @@ export default function CustomerSettingsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           
           {/* Add Slider Banner Form */}
-          <div className="lg:col-span-4">
-            <Card className="shadow-sm border-gray-200">
+          <div className="lg:col-span-4 scroll-mt-20" ref={formRef}>
+            <Card className={`shadow-sm ${editing ? "border-2 border-pink-400" : "border-gray-200"}`}>
               <CardHeader>
-                <CardTitle className="text-lg">Add Banner Slide</CardTitle>
-                <CardDescription>Upload responsive banner images for the homepage slider.</CardDescription>
+                <CardTitle className="text-lg">{editing ? "Edit Banner Slide" : "Add Banner Slide"}</CardTitle>
+                <CardDescription>
+                  {editing
+                    ? "Change the title or pick new images. An image you don't change stays as it is."
+                    : "Upload responsive banner images for the homepage slider."}
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleAddSlider} className="space-y-4">
@@ -211,10 +305,20 @@ export default function CustomerSettingsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-xs font-bold text-gray-600 block">Desktop Image (Required)</Label>
+                    <Label className="text-xs font-bold text-gray-600 block">
+                      {editing ? "Desktop Image" : "Desktop Image (Required)"}
+                    </Label>
                     <p className="text-[11px] text-gray-500">
                       Recommended: 2520 × 960 px (21:8, wide). Keep faces and products in the middle; the edges may be cropped.
                     </p>
+                    {editing && (
+                      <div className="flex items-center gap-2 rounded-md border bg-gray-50 p-2">
+                        <img src={editing.imageUrl} alt="Current desktop banner" className="h-12 w-32 rounded object-cover" />
+                        <span className="text-[11px] text-gray-500">
+                          {desktopFile ? "Will be replaced by the new file" : "Current image (kept unless you pick a new one)"}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex items-center gap-3">
                       <Button
                         type="button"
@@ -223,13 +327,16 @@ export default function CustomerSettingsPage() {
                         className="text-xs flex items-center gap-2 border-dashed border-2 w-full h-20"
                       >
                         <ImageIcon className="w-4 h-4 text-gray-400" />
-                        {desktopFile ? desktopFile.name : "Select Desktop Banner"}
+                        {desktopFile ? desktopFile.name : editing ? "Change Desktop Banner" : "Select Desktop Banner"}
                       </Button>
                       <input
                         id="desktop-file"
                         type="file"
                         accept="image/*"
-                        onChange={(e) => setDesktopFile(e.target.files?.[0] || null)}
+                        onChange={(e) => {
+                          setDesktopFile(e.target.files?.[0] || null)
+                          e.target.value = ""
+                        }}
                         className="hidden"
                       />
                     </div>
@@ -240,6 +347,27 @@ export default function CustomerSettingsPage() {
                     <p className="text-[11px] text-gray-500">
                       Recommended: 1080 × 1350 px (4:5, portrait). If left empty, the desktop image is used.
                     </p>
+                    {editing?.mobileUrl && !mobileFile && (
+                      <div className="flex items-center gap-2 rounded-md border bg-gray-50 p-2">
+                        <img
+                          src={editing.mobileUrl}
+                          alt="Current mobile banner"
+                          className={`h-16 w-12 rounded object-cover ${removeMobile ? "opacity-30" : ""}`}
+                        />
+                        <span className="flex-1 text-[11px] text-gray-500">
+                          {removeMobile ? "Will be removed; phones will show the desktop image" : "Current mobile image"}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setRemoveMobile((v) => !v)}
+                          className="h-7 text-[11px] text-red-600"
+                        >
+                          {removeMobile ? "Keep it" : "Remove"}
+                        </Button>
+                      </div>
+                    )}
                     <div className="flex items-center gap-3">
                       <Button
                         type="button"
@@ -248,13 +376,23 @@ export default function CustomerSettingsPage() {
                         className="text-xs flex items-center gap-2 border-dashed border-2 w-full h-20"
                       >
                         <ImageIcon className="w-4 h-4 text-gray-400" />
-                        {mobileFile ? mobileFile.name : "Select Mobile Banner"}
+                        {mobileFile
+                          ? mobileFile.name
+                          : editing?.mobileUrl
+                            ? "Change Mobile Banner"
+                            : editing
+                              ? "Add Mobile Banner"
+                              : "Select Mobile Banner"}
                       </Button>
                       <input
                         id="mobile-file"
                         type="file"
                         accept="image/*"
-                        onChange={(e) => setMobileFile(e.target.files?.[0] || null)}
+                        onChange={(e) => {
+                          setMobileFile(e.target.files?.[0] || null)
+                          setRemoveMobile(false)
+                          e.target.value = ""
+                        }}
                         className="hidden"
                       />
                     </div>
@@ -267,14 +405,42 @@ export default function CustomerSettingsPage() {
                     </div>
                   )}
 
-                  <Button
-                    type="submit"
-                    disabled={isUploading || !desktopFile}
-                    className="w-full bg-pink-600 hover:bg-pink-700 text-white flex items-center justify-center gap-2 font-bold"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Upload & Add Slide
-                  </Button>
+                  {editing ? (
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={resetForm}
+                        disabled={isUploading}
+                        className="flex-1 flex items-center justify-center gap-2"
+                      >
+                        <X className="w-4 h-4" />
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        disabled={isUploading}
+                        className="flex-1 bg-pink-600 hover:bg-pink-700 text-white flex items-center justify-center gap-2 font-bold"
+                      >
+                        <Save className="w-4 h-4" />
+                        Save Changes
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="submit"
+                      disabled={isUploading || !desktopFile}
+                      className="w-full bg-pink-600 hover:bg-pink-700 text-white flex items-center justify-center gap-2 font-bold"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Upload & Add Slide
+                    </Button>
+                  )}
+                  {!editing && !desktopFile && mobileFile && (
+                    <p className="text-[11px] text-amber-600 text-center">
+                      Pick a desktop image too. To add a mobile image to an existing banner, use Edit on that banner.
+                    </p>
+                  )}
                 </form>
               </CardContent>
             </Card>
@@ -295,7 +461,12 @@ export default function CustomerSettingsPage() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-6">
                 {sliders.map((slider) => (
-                  <Card key={slider.id} className="overflow-hidden border border-gray-150 flex flex-col justify-between shadow-xs bg-white">
+                  <Card
+                    key={slider.id}
+                    className={`overflow-hidden flex flex-col justify-between shadow-xs bg-white ${
+                      editing?.id === slider.id ? "border-2 border-pink-500 ring-2 ring-pink-200" : "border border-gray-150"
+                    }`}
+                  >
                     <div>
                       {/* Banner image preview */}
                       <div className="relative aspect-[16/9] w-full bg-gray-50 border-b border-gray-100">
@@ -320,9 +491,22 @@ export default function CustomerSettingsPage() {
                       </div>
                     </div>
 
-                    <div className="p-4 pt-0 flex justify-end">
+                    <div className="p-4 pt-0 flex justify-end gap-2">
+                      {canEdit && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => startEdit(slider)}
+                          disabled={isUploading || editing?.id === slider.id}
+                          className="flex items-center gap-1 text-xs font-semibold"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          {editing?.id === slider.id ? "Editing..." : "Edit"}
+                        </Button>
+                      )}
                       <Button
                         variant="destructive"
+                        disabled={isUploading}
                         size="sm"
                         onClick={() => handleDeleteSlider(slider)}
                         className="flex items-center gap-1 text-xs font-semibold"
