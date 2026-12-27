@@ -36,7 +36,7 @@ import { Input } from "@/src/components/ui/input";
 import { CustomBarcodeDialog } from "./customBarcodeDialog";
 import { useCurrentRole } from "@/src/hooks/use-currrent-role";
 import { RestockDialog } from "./restockDialog";
-import { LOCATION_LABELS, STOCK_LOCATIONS, getLocationQty } from "@/src/lib/godown";
+import { COUNTED_LOCATIONS, LOCATION_LABELS, STOCK_LOCATIONS, getLocationQty } from "@/src/lib/godown";
 import { PermissionGate } from "@/src/components/auth/permission-gate";
 import { usePermissions } from "@/src/components/auth/permissions-provider";
 
@@ -141,9 +141,17 @@ const KurtiPicCard: React.FC<KurtiPicCardProps> = ({
   const hideResellerPrice = !canSee("catalogue.viewResellerPrice");
 
   const stockByLocation = useMemo(() => {
+    const rows = activeVariant.sizes || [];
+    // Sizes on a showroom floor or at Shop 316; the godown row highlights the rest.
+    const outsideGodown = new Set(
+      rows
+        .filter((row) => COUNTED_LOCATIONS.some((loc) => getLocationQty(row, loc) > 0))
+        .map((row) => String(row.size || "").toUpperCase())
+    );
     return STOCK_LOCATIONS.map((location) => {
-      const sizes = (activeVariant.sizes || [])
+      const sizes = rows
         .map((row) => ({ size: String(row.size || "").toUpperCase(), quantity: getLocationQty(row, location) }))
+        .map((row) => ({ ...row, onlyInGodown: location === "GODOWN" && !outsideGodown.has(row.size) }))
         .filter((row) => row.quantity > 0)
         .sort((a, b) => {
           const ai = selectSizes.indexOf(a.size);
@@ -627,10 +635,22 @@ const KurtiPicCard: React.FC<KurtiPicCardProps> = ({
                         {LOCATION_LABELS[location]}
                       </span>
                       <span className="flex-1 flex flex-wrap gap-x-2 gap-y-0.5">
-                        {sizes.map(({ size, quantity }) => (
-                          <span key={size} className="whitespace-nowrap">
-                            <span className="font-semibold text-gray-600">{size}</span>
-                            <span className="font-extrabold text-purple-800 ml-0.5">{quantity}</span>
+                        {sizes.map(({ size, quantity, onlyInGodown }) => (
+                          <span
+                            key={size}
+                            title={onlyInGodown ? "Only in Godown: not in Showroom, 1st Floor or Shop 316" : undefined}
+                            className={`whitespace-nowrap ${
+                              onlyInGodown ? "rounded bg-amber-200 px-1 ring-1 ring-amber-400" : ""
+                            }`}
+                          >
+                            <span className={`font-semibold ${onlyInGodown ? "text-amber-900" : "text-gray-600"}`}>
+                              {size}
+                            </span>
+                            <span
+                              className={`font-extrabold ml-0.5 ${onlyInGodown ? "text-amber-900" : "text-purple-800"}`}
+                            >
+                              {quantity}
+                            </span>
                           </span>
                         ))}
                       </span>
