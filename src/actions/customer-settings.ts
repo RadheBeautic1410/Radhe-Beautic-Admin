@@ -44,6 +44,30 @@ export async function addHomepageSlider(data: {
   }
 }
 
+// Fields left out stay as they are. mobileUrl/mobilePath set to null removes the
+// phone image, so phones fall back to the desktop one.
+export async function updateHomepageSlider(id: string, data: {
+  imageUrl?: string;
+  imagePath?: string;
+  mobileUrl?: string | null;
+  mobilePath?: string | null;
+  title?: string | null;
+  subtitle?: string | null;
+}, panel: SliderPanel = "customer") {
+  const denied = await permissionError("homepageSliders.edit");
+  if (denied) return { success: false as const, error: denied.error };
+  try {
+    const slider = panel === "reseller"
+      ? await db.resellerSlider.update({ where: { id }, data })
+      : await db.homepageSlider.update({ where: { id }, data });
+    revalidatePath("/");
+    return { success: true as const, slider };
+  } catch (error) {
+    console.error("Failed to update slider:", error);
+    return { success: false as const, error: "Failed to update slider" };
+  }
+}
+
 export async function deleteHomepageSlider(id: string, panel: SliderPanel = "customer") {
   const denied = await permissionError("homepageSliders.delete");
   if (denied) return { success: false as const, error: denied.error };

@@ -80,6 +80,7 @@ const ADDED_2026_12_02 = "2026-12-02T00:00:00.000Z";
 const ADDED_2026_12_09 = "2026-12-09T00:00:00.000Z";
 const ADDED_2026_12_16 = "2026-12-16T00:00:00.000Z";
 const ADDED_2026_12_18 = "2026-12-18T00:00:00.000Z";
+const ADDED_2026_12_23 = "2026-12-23T00:00:00.000Z";
 const addedAt = (at: string) => (action: ActionDef): ActionDef => ({ ...action, since: at });
 
 export const MODULES: ModuleDef[] = [
@@ -387,7 +388,7 @@ export const MODULES: ModuleDef[] = [
     label: "Homepage Sliders",
     group: "Customer",
     menu: "/customer-settings",
-    actions: [view(), create(), del()],
+    actions: [view(), create(), addedAt(ADDED_2026_12_23)(edit()), del()],
   },
   {
     key: "kurtiTypes",
@@ -604,6 +605,7 @@ export const IMAGE_UPLOAD_PERMISSIONS: PermissionKey[] = [
   "offers.create",
   "offers.edit",
   "homepageSliders.create",
+  "homepageSliders.edit",
   "kurtiTypes.create",
   "kurtiTypes.edit",
   "storefrontMenu.create",
