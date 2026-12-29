@@ -36,9 +36,21 @@ import { Input } from "@/src/components/ui/input";
 import { CustomBarcodeDialog } from "./customBarcodeDialog";
 import { useCurrentRole } from "@/src/hooks/use-currrent-role";
 import { RestockDialog } from "./restockDialog";
-import { COUNTED_LOCATIONS, LOCATION_LABELS, STOCK_LOCATIONS, getLocationQty } from "@/src/lib/godown";
+import { LOCATION_LABELS, STOCK_LOCATIONS, StockLocation, getLocationQty, getShowroomQty } from "@/src/lib/godown";
 import { PermissionGate } from "@/src/components/auth/permission-gate";
 import { usePermissions } from "@/src/components/auth/permissions-provider";
+
+/** Each location's own colour: its row in "Stock by Location" and its "missing here" dot. */
+const LOCATION_STYLES: Record<StockLocation, { row: string; label: string; dot: string }> = {
+  FLOOR_1: { row: "border-blue-400 bg-blue-50 shadow-blue-200", label: "text-blue-800", dot: "bg-blue-600" },
+  FLOOR_2: { row: "border-green-400 bg-green-50 shadow-green-200", label: "text-green-800", dot: "bg-green-600" },
+  SHOP_316: { row: "border-pink-400 bg-pink-50 shadow-pink-200", label: "text-pink-800", dot: "bg-pink-600" },
+  GODOWN: { row: "border-slate-400 bg-slate-50 shadow-slate-200", label: "text-slate-800", dot: "bg-slate-600" },
+};
+
+const LocationDot = ({ location }: { location: StockLocation }) => (
+  <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${LOCATION_STYLES[location].dot}`} />
+);
 
 interface kurti {
   id: string;
@@ -142,16 +154,23 @@ const KurtiPicCard: React.FC<KurtiPicCardProps> = ({
 
   const stockByLocation = useMemo(() => {
     const rows = activeVariant.sizes || [];
-    // Sizes on a showroom floor or at Shop 316; the godown row highlights the rest.
-    const outsideGodown = new Set(
-      rows
-        .filter((row) => COUNTED_LOCATIONS.some((loc) => getLocationQty(row, loc) > 0))
-        .map((row) => String(row.size || "").toUpperCase())
-    );
+    // A category lives on one showroom floor only, so a size is missing from the floor
+    // this design is kept on, or from both when none of its sizes are on a floor yet.
+    const floors: StockLocation[] = ["FLOOR_1", "FLOOR_2"];
+    const usedFloors = floors.filter((loc) => rows.some((row) => getLocationQty(row, loc) > 0));
+    const designFloors = usedFloors.length ? usedFloors : floors;
+    // Selling places with none of a size; the godown row shows a dot for each.
+    const missingPlaces = (row: any): StockLocation[] => [
+      ...(getShowroomQty(row) > 0 ? [] : designFloors),
+      ...(getLocationQty(row, "SHOP_316") > 0 ? [] : (["SHOP_316"] as StockLocation[])),
+    ];
     return STOCK_LOCATIONS.map((location) => {
       const sizes = rows
-        .map((row) => ({ size: String(row.size || "").toUpperCase(), quantity: getLocationQty(row, location) }))
-        .map((row) => ({ ...row, onlyInGodown: location === "GODOWN" && !outsideGodown.has(row.size) }))
+        .map((row) => ({
+          size: String(row.size || "").toUpperCase(),
+          quantity: getLocationQty(row, location),
+          missingAt: location === "GODOWN" ? missingPlaces(row) : [],
+        }))
         .filter((row) => row.quantity > 0)
         .sort((a, b) => {
           const ai = selectSizes.indexOf(a.size);
@@ -626,31 +645,48 @@ const KurtiPicCard: React.FC<KurtiPicCardProps> = ({
               <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">
                 Stock by Location
               </span>
-              <div className="rounded-md border border-gray-200 bg-gray-50 divide-y divide-gray-200 text-[11px]">
+              <div className="space-y-1.5 text-[11px]">
                 {stockByLocation
                   .filter(({ total }) => total > 0)
                   .map(({ location, sizes, total }) => (
-                    <div key={location} className="flex items-start gap-2 px-2 py-1">
-                      <span className="w-14 shrink-0 font-semibold text-gray-700">
+                    <div
+                      key={location}
+                      className={`flex items-start gap-2 rounded-md border px-2 py-1 shadow-md ${LOCATION_STYLES[location].row}`}
+                    >
+                      <span
+                        className={`flex w-[68px] shrink-0 items-center gap-1 whitespace-nowrap font-semibold ${LOCATION_STYLES[location].label}`}
+                      >
+                        <LocationDot location={location} />
                         {LOCATION_LABELS[location]}
                       </span>
                       <span className="flex-1 flex flex-wrap gap-x-2 gap-y-0.5">
-                        {sizes.map(({ size, quantity, onlyInGodown }) => (
+                        {sizes.map(({ size, quantity, missingAt }) => (
                           <span
                             key={size}
-                            title={onlyInGodown ? "Only in Godown: not in Showroom, 1st Floor or Shop 316" : undefined}
-                            className={`whitespace-nowrap ${
-                              onlyInGodown ? "rounded bg-amber-200 px-1 ring-1 ring-amber-400" : ""
+                            title={
+                              missingAt.length
+                                ? `Not at: ${missingAt.map((loc) => LOCATION_LABELS[loc]).join(", ")}`
+                                : undefined
+                            }
+                            className={`inline-flex items-center whitespace-nowrap ${
+                              missingAt.length ? "rounded bg-amber-200 px-1 ring-1 ring-amber-400" : ""
                             }`}
                           >
-                            <span className={`font-semibold ${onlyInGodown ? "text-amber-900" : "text-gray-600"}`}>
+                            <span className={`font-semibold ${missingAt.length ? "text-amber-900" : "text-gray-600"}`}>
                               {size}
                             </span>
                             <span
-                              className={`font-extrabold ml-0.5 ${onlyInGodown ? "text-amber-900" : "text-purple-800"}`}
+                              className={`font-extrabold ml-0.5 ${missingAt.length ? "text-amber-900" : "text-purple-800"}`}
                             >
                               {quantity}
                             </span>
+                            {missingAt.length > 0 && (
+                              <span className="ml-1 inline-flex items-center gap-0.5">
+                                {missingAt.map((loc) => (
+                                  <LocationDot key={loc} location={loc} />
+                                ))}
+                              </span>
+                            )}
                           </span>
                         ))}
                       </span>
@@ -661,12 +697,16 @@ const KurtiPicCard: React.FC<KurtiPicCardProps> = ({
                   <div className="px-2 py-1 text-gray-400">No stock</div>
                 ) : (
                   stockByLocation.some(({ total }) => total === 0) && (
-                    <div className="px-2 py-1 text-gray-400">
-                      Empty:{" "}
+                    <div className="flex flex-wrap items-center gap-x-2 px-2 text-gray-500">
+                      Empty:
                       {stockByLocation
                         .filter(({ total }) => total === 0)
-                        .map(({ location }) => LOCATION_LABELS[location])
-                        .join(", ")}
+                        .map(({ location }) => (
+                          <span key={location} className="inline-flex items-center gap-1">
+                            <LocationDot location={location} />
+                            {LOCATION_LABELS[location]}
+                          </span>
+                        ))}
                     </div>
                   )
                 )}
