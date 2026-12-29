@@ -133,6 +133,7 @@ interface CustomerOrder {
   status: OrderStatus;
   total: number;
   shippingCharge: number;
+  shippingDiscount?: number | null;
   paymentStatus?: PaymentStatus | null;
   paymentTxnId?: string | null;
   paymentType?: string | null;
@@ -418,7 +419,7 @@ const CustomerOrdersPage = () => {
 
   const handleOpenRto = async (order: CustomerOrder) => {
     setRtoOrder(order);
-    setRtoChargeInput(String(order.shippingCharge ?? 0));
+    setRtoChargeInput(String((order.shippingCharge ?? 0) + (order.shippingDiscount ?? 0)));
     const res = await estimateRtoCharge(order.id);
     if ("charge" in res && typeof res.charge === "number") setRtoChargeInput(String(res.charge));
   };
@@ -895,6 +896,11 @@ const CustomerOrdersPage = () => {
                           <span className="text-gray-500">Shipping:</span>
                           <span className="font-medium ml-1">
                             ₹{order.shippingCharge.toFixed(2)}
+                            {!!order.shippingDiscount && (
+                              <span className="ml-1 text-xs text-green-700">
+                                (free, ₹{order.shippingDiscount.toFixed(2)} waived)
+                              </span>
+                            )}
                           </span>
                         </div>
                         <div className="col-span-2">
@@ -1026,6 +1032,11 @@ const CustomerOrdersPage = () => {
                           <TableCell>
                             ₹{order.total.toFixed(2)} + ₹
                             {order.shippingCharge.toFixed(2)}
+                            {!!order.shippingDiscount && (
+                              <div className="text-xs font-normal text-green-700">
+                                Free shipping, ₹{order.shippingDiscount.toFixed(2)} waived
+                              </div>
+                            )}
                           </TableCell>
                           <TableCell className="font-semibold">
                             ₹{grandTotal.toFixed(2)}
@@ -1705,6 +1716,11 @@ const CustomerOrdersPage = () => {
                         <span>{selectedOrder.paymentMethod === "COD" ? "COD Delivery Charge:" : "Shipping Charge:"}</span>
                         <span>₹{selectedOrder.shippingCharge.toFixed(2)}</span>
                       </div>
+                      {!!selectedOrder.shippingDiscount && (
+                        <div className="text-xs text-green-700 pl-2">
+                          Free shipping offer: ₹{selectedOrder.shippingDiscount.toFixed(2)} waived
+                        </div>
+                      )}
                       {selectedOrder.paymentMethod === "COD" && selectedOrder.codShipping != null && (
                         <div className="text-xs text-gray-500 pl-2">
                           Shipping ₹{selectedOrder.codShipping} + COD fee &amp; GST ₹{selectedOrder.codFee ?? 0} +

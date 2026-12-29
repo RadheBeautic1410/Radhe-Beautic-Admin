@@ -773,6 +773,9 @@ model Offer {
   categories  String[] // Array of category IDs
   image       String?
   description String?
+  // Whole order ships free when it qualifies for this offer and is paid online (never COD).
+  // Optional: offers created before this setting lack the field.
+  freeShipping Boolean? @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -792,6 +795,7 @@ model CustomerOrder {
   paymentTxnId      String?
   paymentProvider   String?       @default("PHONEPE")
   shippingCharge    Float         @default(0)
+  shippingDiscount  Float? // shipping waived by a free-shipping offer (online only); already left out of shippingCharge
   trackingId        String?
   cancleBy          String? // Who cancelled the order: USER / admin user
   trackingIdImages  Json[]        @default([])

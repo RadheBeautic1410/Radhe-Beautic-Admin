@@ -472,6 +472,7 @@ function OnlineTab({ from, to }: { from: string; to: string }) {
         />
         <p className="text-xs text-gray-500 mt-3">
           Shipping charges on live orders: {inr(d.shippingCharges)}.
+          {d.shippingWaived > 0 && <> Shipping given free by offers: {inr(d.shippingWaived)}.</>}
           {d.rtoOrders > 0 && (
             <span className="text-red-600">
               {" "}

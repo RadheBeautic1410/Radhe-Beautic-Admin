@@ -38,6 +38,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/src/components/ui/command";
+import { Switch } from "@/src/components/ui/switch";
 import { Badge } from "@/src/components/ui/badge";
 import { cn } from "@/src/lib/utils";
 import { DeleteConfirmationDialog } from "@/src/components/delete-confirmation-dialog";
@@ -51,6 +52,7 @@ const offerSchema = z.object({
   categories: z.array(z.string()).min(1, "At least one category must be selected"),
   image: z.string().optional(),
   description: z.string().optional(),
+  freeShipping: z.boolean(),
 });
 
 type OfferFormValues = z.infer<typeof offerSchema>;
@@ -63,6 +65,7 @@ interface Offer {
   categories: string[];
   image?: string | null;
   description?: string | null;
+  freeShipping?: boolean | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -98,6 +101,7 @@ const OffersPage = () => {
       categories: [],
       image: "",
       description: "",
+      freeShipping: false,
     },
   });
 
@@ -174,6 +178,7 @@ const OffersPage = () => {
               categories: selectedCategories,
               image: imageUrl,
               description: values.description?.trim() || undefined,
+              freeShipping: values.freeShipping,
             })
           : await createOffer({
               name: values.name.trim(),
@@ -182,6 +187,7 @@ const OffersPage = () => {
               categories: selectedCategories,
               image: imageUrl,
               description: values.description?.trim() || undefined,
+              freeShipping: values.freeShipping,
             });
 
         if (result.success) {
@@ -195,6 +201,7 @@ const OffersPage = () => {
             categories: [],
             image: "",
             description: "",
+            freeShipping: false,
           });
           setSelectedCategories([]);
           setImages([]);
@@ -252,6 +259,7 @@ const OffersPage = () => {
       categories: offer.categories,
       image: offer.image || "",
       description: offer.description || "",
+      freeShipping: offer.freeShipping ?? false,
     });
     setSelectedCategories(offer.categories);
     if (offer.image) {
@@ -360,6 +368,29 @@ const OffersPage = () => {
                               />
                             </FormControl>
                             <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="freeShipping"
+                        render={({ field }) => (
+                          <FormItem className="flex items-center justify-between gap-4 rounded-md border p-3">
+                            <div className="space-y-1">
+                              <FormLabel>Free Shipping</FormLabel>
+                              <p className="text-xs text-gray-500">
+                                Whole order ships free when the offer quantity is met. Online payment only,
+                                COD orders still pay the delivery charge.
+                              </p>
+                            </div>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={isPending}
+                              />
+                            </FormControl>
                           </FormItem>
                         )}
                       />
@@ -530,6 +561,7 @@ const OffersPage = () => {
                   <TableHead>Offer Name</TableHead>
                   <TableHead>Quantity</TableHead>
                   <TableHead>Total Amount</TableHead>
+                  <TableHead>Free Shipping</TableHead>
                   <TableHead>Categories</TableHead>
                   <TableHead>Created At</TableHead>
                   <TableHead>Actions</TableHead>
@@ -559,6 +591,15 @@ const OffersPage = () => {
                       {offer.totalAmount !== null && offer.totalAmount !== undefined
                         ? `₹${offer.totalAmount.toFixed(2)}`
                         : "-"}
+                    </TableCell>
+                    <TableCell>
+                      {offer.freeShipping ? (
+                        <span className="whitespace-nowrap rounded bg-green-100 px-2 py-1 text-xs text-green-800">
+                          Online only
+                        </span>
+                      ) : (
+                        "-"
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
@@ -626,6 +667,7 @@ const OffersPage = () => {
               categories: [],
               image: "",
               description: "",
+              freeShipping: false,
             });
             setSelectedCategories([]);
             setImages([]);
@@ -705,6 +747,29 @@ const OffersPage = () => {
                       />
                     </FormControl>
                     <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="freeShipping"
+                render={({ field }) => (
+                  <FormItem className="flex items-center justify-between gap-4 rounded-md border p-3">
+                    <div className="space-y-1">
+                      <FormLabel>Free Shipping</FormLabel>
+                      <p className="text-xs text-gray-500">
+                        Whole order ships free when the offer quantity is met. Online payment only,
+                        COD orders still pay the delivery charge.
+                      </p>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        disabled={isPending}
+                      />
+                    </FormControl>
                   </FormItem>
                 )}
               />

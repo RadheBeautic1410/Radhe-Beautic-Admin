@@ -422,6 +422,7 @@ export const getOnline = async (from: string, to: string) => {
       total: true,
       paymentStatus: true,
       shippingCharge: true,
+      shippingDiscount: true,
       rtoCharge: true,
       paymentMethod: true,
       codReturnCover: true,
@@ -431,6 +432,7 @@ export const getOnline = async (from: string, to: string) => {
   const byStatus = new Map<string, { orders: number; amount: number }>();
   let pendingPayment = 0;
   let shipping = 0;
+  let shippingWaived = 0; // given free by offers, still paid to the courier
   let completedValue = 0;
   let rtoLoss = 0;
   let codCoverCollected = 0;
@@ -446,6 +448,7 @@ export const getOnline = async (from: string, to: string) => {
     const cancelled = o.status === "CANCELLED" || o.status === "REJECTED" || o.status === "RTO";
     if (!cancelled) {
       shipping += o.shippingCharge;
+      shippingWaived += o.shippingDiscount || 0;
       if (o.paymentStatus === "PENDING") pendingPayment += o.total;
       else completedValue += o.total;
     }
@@ -460,6 +463,7 @@ export const getOnline = async (from: string, to: string) => {
     paidValue: completedValue,
     pendingPaymentValue: pendingPayment,
     shippingCharges: shipping,
+    shippingWaived,
     rtoOrders: byStatus.get("RTO")?.orders || 0,
     rtoLoss,
     codCoverCollected,

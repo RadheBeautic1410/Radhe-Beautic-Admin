@@ -11,13 +11,14 @@ interface OfferAdditionProps {
   categories: string[]; // Array of category IDs
   image?: string;
   description?: string;
+  freeShipping?: boolean; // online payment only, never COD
 }
 
 export const createOffer = async (data: OfferAdditionProps) => {
   const denied = await permissionError("offers.create");
   if (denied) return denied;
 
-  const { name, qty, totalAmount, categories, image, description } = data;
+  const { name, qty, totalAmount, categories, image, description, freeShipping } = data;
 
   if (name.length === 0) {
     return { error: "Offer name can't be empty" };
@@ -40,6 +41,7 @@ export const createOffer = async (data: OfferAdditionProps) => {
         categories,
         image: image || "",
         description: description || null,
+        freeShipping: freeShipping ?? false,
       },
     });
 
@@ -100,7 +102,7 @@ export const updateOffer = async (offerId: string, data: OfferAdditionProps) => 
   const denied = await permissionError("offers.edit");
   if (denied) return denied;
 
-  const { name, qty, totalAmount, categories, image, description } = data;
+  const { name, qty, totalAmount, categories, image, description, freeShipping } = data;
 
   if (name.length === 0) {
     return { error: "Offer name can't be empty" };
@@ -126,6 +128,7 @@ export const updateOffer = async (offerId: string, data: OfferAdditionProps) => 
         categories,
         image: image || "",
         description: description || null,
+        freeShipping: freeShipping ?? false,
       },
     });
 
