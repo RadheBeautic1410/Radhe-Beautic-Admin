@@ -36,7 +36,7 @@ import { Input } from "@/src/components/ui/input";
 import { CustomBarcodeDialog } from "./customBarcodeDialog";
 import { useCurrentRole } from "@/src/hooks/use-currrent-role";
 import { RestockDialog } from "./restockDialog";
-import { LOCATION_LABELS, STOCK_LOCATIONS, StockLocation, getLocationQty, getShowroomQty } from "@/src/lib/godown";
+import { COUNTED_LOCATIONS, LOCATION_LABELS, STOCK_LOCATIONS, StockLocation, getLocationQty, getShowroomQty } from "@/src/lib/godown";
 import { PermissionGate } from "@/src/components/auth/permission-gate";
 import { usePermissions } from "@/src/components/auth/permissions-provider";
 
@@ -154,22 +154,19 @@ const KurtiPicCard: React.FC<KurtiPicCardProps> = ({
 
   const stockByLocation = useMemo(() => {
     const rows = activeVariant.sizes || [];
-    // A category lives on one showroom floor only, so a size is missing from the floor
-    // this design is kept on, or from both when none of its sizes are on a floor yet.
-    const floors: StockLocation[] = ["FLOOR_1", "FLOOR_2"];
-    const usedFloors = floors.filter((loc) => rows.some((row) => getLocationQty(row, loc) > 0));
-    const designFloors = usedFloors.length ? usedFloors : floors;
-    // Selling places with none of a size; the godown row shows a dot for each.
-    const missingPlaces = (row: any): StockLocation[] => [
-      ...(getShowroomQty(row) > 0 ? [] : designFloors),
-      ...(getLocationQty(row, "SHOP_316") > 0 ? [] : (["SHOP_316"] as StockLocation[])),
-    ];
+    // The godown row shows a dot for every selling place with none of a size.
+    const missingPlaces = (row: any): StockLocation[] =>
+      COUNTED_LOCATIONS.filter((loc) => getLocationQty(row, loc) === 0);
+    // A category lives on one showroom floor only, so the other floor is always empty.
+    // Only a size on neither floor, or not at Shop 316, needs moving: those turn yellow.
+    const needsMove = (row: any) => getShowroomQty(row) === 0 || getLocationQty(row, "SHOP_316") === 0;
     return STOCK_LOCATIONS.map((location) => {
       const sizes = rows
         .map((row) => ({
           size: String(row.size || "").toUpperCase(),
           quantity: getLocationQty(row, location),
           missingAt: location === "GODOWN" ? missingPlaces(row) : [],
+          highlight: location === "GODOWN" && needsMove(row),
         }))
         .filter((row) => row.quantity > 0)
         .sort((a, b) => {
@@ -660,7 +657,7 @@ const KurtiPicCard: React.FC<KurtiPicCardProps> = ({
                         {LOCATION_LABELS[location]}
                       </span>
                       <span className="flex-1 flex flex-wrap gap-x-2 gap-y-0.5">
-                        {sizes.map(({ size, quantity, missingAt }) => (
+                        {sizes.map(({ size, quantity, missingAt, highlight }) => (
                           <span
                             key={size}
                             title={
@@ -669,14 +666,14 @@ const KurtiPicCard: React.FC<KurtiPicCardProps> = ({
                                 : undefined
                             }
                             className={`inline-flex items-center whitespace-nowrap ${
-                              missingAt.length ? "rounded bg-amber-200 px-1 ring-1 ring-amber-400" : ""
+                              highlight ? "rounded bg-amber-200 px-1 ring-1 ring-amber-400" : ""
                             }`}
                           >
-                            <span className={`font-semibold ${missingAt.length ? "text-amber-900" : "text-gray-600"}`}>
+                            <span className={`font-semibold ${highlight ? "text-amber-900" : "text-gray-600"}`}>
                               {size}
                             </span>
                             <span
-                              className={`font-extrabold ml-0.5 ${missingAt.length ? "text-amber-900" : "text-purple-800"}`}
+                              className={`font-extrabold ml-0.5 ${highlight ? "text-amber-900" : "text-purple-800"}`}
                             >
                               {quantity}
                             </span>

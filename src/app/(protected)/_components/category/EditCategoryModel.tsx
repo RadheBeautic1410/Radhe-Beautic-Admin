@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
+import { Copy } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -36,6 +37,29 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/src/components/ui/textarea";
+
+/** Copies the text now in the box, including edits not saved yet. */
+const CopyTextButton = ({ text, label }: { text?: string | null; label: string }) => (
+  <Button
+    type="button"
+    variant="outline"
+    size="sm"
+    className="h-8"
+    disabled={!text?.trim()}
+    aria-label={`Copy ${label}`}
+    onClick={async () => {
+      try {
+        await navigator.clipboard.writeText(text || "");
+        toast.success(`${label} copied`);
+      } catch {
+        toast.error("Could not copy. Select the text and copy it by hand.");
+      }
+    }}
+  >
+    <Copy className="mr-1 h-4 w-4" />
+    Copy
+  </Button>
+);
 
 interface Category {
   id: string;
@@ -504,7 +528,10 @@ const EditCategoryModal = ({
               name="description"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Reseller Description</FormLabel>
+                  <div className="flex items-center justify-between">
+                    <FormLabel>Reseller Description</FormLabel>
+                    <CopyTextButton text={field.value} label="Reseller Description" />
+                  </div>
                   <FormControl>
                     <Textarea
                       {...field}
@@ -522,7 +549,10 @@ const EditCategoryModal = ({
               name="customerDescription"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Customer Description</FormLabel>
+                  <div className="flex items-center justify-between">
+                    <FormLabel>Customer Description</FormLabel>
+                    <CopyTextButton text={field.value} label="Customer Description" />
+                  </div>
                   <FormControl>
                     <Textarea
                       {...field}
