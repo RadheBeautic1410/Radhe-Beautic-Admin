@@ -138,12 +138,21 @@ function Kpi({
 function DesignTable({
   rows,
   columns,
+  pageSize = 20,
 }: {
   rows: any[];
   columns: { header: string; cell: (row: any) => ReactNode }[];
+  pageSize?: number;
 }) {
+  const [page, setPage] = useState(0);
   if (!rows.length) return <p className="text-sm text-gray-500">Nothing to show.</p>;
+  const pages = Math.ceil(rows.length / pageSize);
+  // The list can shrink after a refresh: never sit past its last page.
+  const current = Math.min(page, pages - 1);
+  const start = current * pageSize;
+  const shown = rows.slice(start, start + pageSize);
   return (
+    <div>
     <div className="overflow-x-auto">
       <table className="min-w-full text-sm">
         <thead>
@@ -157,7 +166,7 @@ function DesignTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {shown.map((row) => (
             <tr key={row.code} className="border-t">
               <td className="p-2">
                 <div className="flex items-center gap-2">
@@ -178,6 +187,47 @@ function DesignTable({
           ))}
         </tbody>
       </table>
+    </div>
+      {pages > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 mt-3 text-sm text-gray-600">
+          <span>
+            {num(start + 1)}-{num(start + shown.length)} of {num(rows.length)}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setPage(0)}
+              disabled={current === 0}
+              className="px-2 py-1 rounded border bg-white hover:bg-gray-50 disabled:opacity-40"
+            >
+              First
+            </button>
+            <button
+              onClick={() => setPage(current - 1)}
+              disabled={current === 0}
+              className="px-3 py-1 rounded border bg-white hover:bg-gray-50 disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <span>
+              Page {current + 1} of {pages}
+            </span>
+            <button
+              onClick={() => setPage(current + 1)}
+              disabled={current >= pages - 1}
+              className="px-3 py-1 rounded border bg-white hover:bg-gray-50 disabled:opacity-40"
+            >
+              Next
+            </button>
+            <button
+              onClick={() => setPage(pages - 1)}
+              disabled={current >= pages - 1}
+              className="px-2 py-1 rounded border bg-white hover:bg-gray-50 disabled:opacity-40"
+            >
+              Last
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -524,7 +574,7 @@ export default function BusinessAnalytics() {
   const validRange = from <= to;
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-4 sm:p-6 space-y-4">
+    <div className="w-full p-4 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 className="text-2xl font-semibold">Business Analytics</h2>
         <div className="flex flex-wrap items-end gap-2">

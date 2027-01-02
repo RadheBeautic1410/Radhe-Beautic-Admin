@@ -39,6 +39,8 @@ export type TaskFilter = {
   status?: TaskStatus;
   /** Matches a kurti code, a category or the task number. */
   search?: string;
+  /** Only tasks of this type; left out means every type. */
+  type?: TaskType;
 };
 
 const MAX_CODES = 200;
@@ -202,14 +204,18 @@ export const getTasks = async (filter: TaskFilter = {}) => {
     }
 
     const status = isTaskStatus(filter.status) ? filter.status : "PENDING";
+    const type = isTaskType(filter.type) ? filter.type : null;
     const open = status === "PENDING" || status === "IN_PROGRESS";
-    const [tasks, grouped] = await Promise.all([
+    // Status tab counts follow the type filter; type chip counts follow the status tab.
+    const typed = type ? { ...where, type } : where;
+    const [tasks, grouped, groupedTypes] = await Promise.all([
       db.task.findMany({
-        where: { ...where, status },
+        where: { ...typed, status },
         orderBy: open ? [{ createdAt: "asc" }] : [{ updatedAt: "desc" }],
         take: open ? undefined : CLOSED_LIMIT,
       }),
-      db.task.groupBy({ by: ["status"], where, _count: { _all: true } }),
+      db.task.groupBy({ by: ["status"], where: typed, _count: { _all: true } }),
+      db.task.groupBy({ by: ["type"], where: { ...where, status }, _count: { _all: true } }),
     ]);
 
     // Open work: urgent first, then the nearest due date, then the oldest.
@@ -225,8 +231,25 @@ export const getTasks = async (filter: TaskFilter = {}) => {
 
     const counts: Record<TaskStatus, number> = { PENDING: 0, IN_PROGRESS: 0, DONE: 0, CANCELLED: 0 };
     for (const g of grouped) if (isTaskStatus(g.status)) counts[g.status] = g._count._all;
+    const typeCounts: Partial<Record<TaskType, number>> = {};
+    for (const g of groupedTypes) if (isTaskType(g.type)) typeCounts[g.type] = g._count._all;
 
-    return { tasks, counts };
+    // A small photo for each kurti code the listed tasks name (first visible image).
+    const codes = Array.from(new Set(tasks.flatMap((t) => t.kurtiCodes)));
+    const images: Record<string, string> = {};
+    if (codes.length) {
+      const kurtis = await db.kurti.findMany({
+        where: { code: { in: codes } },
+        select: { code: true, images: true },
+      });
+      for (const k of kurtis) {
+        const list = (k.images ?? []) as { url?: string; is_hidden?: boolean }[];
+        const img = list.find((i) => i?.url && !i.is_hidden) ?? list.find((i) => i?.url);
+        if (img?.url) images[k.code.toUpperCase()] = img.url;
+      }
+    }
+
+    return { tasks, counts, typeCounts, images };
   } catch (e) {
     console.error("getTasks:", e);
     return { error: "Failed to load tasks" };
