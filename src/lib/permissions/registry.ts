@@ -81,6 +81,7 @@ const ADDED_2026_12_09 = "2026-12-09T00:00:00.000Z";
 const ADDED_2026_12_16 = "2026-12-16T00:00:00.000Z";
 const ADDED_2026_12_18 = "2026-12-18T00:00:00.000Z";
 const ADDED_2026_12_23 = "2026-12-23T00:00:00.000Z";
+const ADDED_2027_01_02 = "2027-01-02T00:00:00.000Z";
 const addedAt = (at: string) => (action: ActionDef): ActionDef => ({ ...action, since: at });
 
 export const MODULES: ModuleDef[] = [
@@ -310,6 +311,14 @@ export const MODULES: ModuleDef[] = [
     group: "Reports",
     menu: "/sales-by-location",
     actions: [view()],
+  },
+  {
+    // Designs in stock with no sale in a chosen period.
+    key: "unsoldDesigns",
+    label: "Not Sold Designs",
+    group: "Reports",
+    menu: "/unsold-designs",
+    actions: [view()].map(addedAt(ADDED_2027_01_02)),
   },
 
   // ───────── Customer ─────────

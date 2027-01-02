@@ -115,6 +115,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     items: [
       { name: "Analytics", href: "/analytics", icon: "📈", roles: [ADMIN, SELLER_MANAGER] },
       { name: "Sales by Location", href: "/sales-by-location", icon: "📍", roles: [ADMIN] },
+      { name: "Not Sold Designs", href: "/unsold-designs", icon: "🐢", roles: [ADMIN] },
     ],
   },
   {
