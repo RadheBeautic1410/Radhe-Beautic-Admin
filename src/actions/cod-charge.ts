@@ -213,17 +213,20 @@ export const estimateRtoCharge = async (orderId: string) => {
         codShipping: true,
         codWeightGrams: true,
         shippingCharge: true,
+        shippingDiscount: true,
         shippingAddress: { select: { zipCode: true } },
       },
     });
     if (!order) return { error: "Order not found" };
     if (order.codShipping != null) return { success: true as const, charge: order.codShipping };
-    if (order.codWeightGrams == null) return { success: true as const, charge: order.shippingCharge };
+    // Shipping waived by a free-shipping offer was still a courier cost.
+    const shippingCost = order.shippingCharge + (order.shippingDiscount ?? 0);
+    if (order.codWeightGrams == null) return { success: true as const, charge: shippingCost };
     const { setting, slabs } = await readCodConfig();
     const quote = quoteCod(order.codWeightGrams, order.shippingAddress?.zipCode || "", 0, setting, slabs, {
       ignoreEnabled: true,
     });
-    return { success: true as const, charge: quote.available ? quote.shipping : order.shippingCharge };
+    return { success: true as const, charge: quote.available ? quote.shipping : shippingCost };
   } catch (error) {
     console.error("Error estimating RTO charge:", error);
     return { error: "Failed to estimate return charge" };
