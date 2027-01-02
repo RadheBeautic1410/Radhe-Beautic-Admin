@@ -24,6 +24,8 @@ import {
   TASK_STATUSES,
   TASK_STATUS_LABELS,
   TASK_TYPE_EMOJI,
+  TASK_TYPE_LABELS,
+  TaskType,
   TaskRecord,
   TaskStatus,
   describeTask,
@@ -47,6 +49,9 @@ export default function TasksPage() {
   const canCancel = useCan("tasks.cancel")
 
   const [status, setStatus] = useState<TaskStatus>("PENDING")
+  const [type, setType] = useState<TaskType | "">("")
+  const [typeCounts, setTypeCounts] = useState<Partial<Record<TaskType, number>>>({})
+  const [images, setImages] = useState<Record<string, string>>({})
   const [search, setSearch] = useState("")
   const [appliedSearch, setAppliedSearch] = useState("")
   const [tasks, setTasks] = useState<TaskRecord[]>([])
@@ -65,11 +70,13 @@ export default function TasksPage() {
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await getTasks({ status, search: appliedSearch || undefined })
+      const res = await getTasks({ status, type: type || undefined, search: appliedSearch || undefined })
       if ("error" in res) toast.error(res.error)
       else {
         setTasks(res.tasks as unknown as TaskRecord[])
         setCounts(res.counts)
+        setTypeCounts(res.typeCounts)
+        setImages(res.images)
       }
     } catch (e) {
       console.error(e)
@@ -77,7 +84,7 @@ export default function TasksPage() {
     } finally {
       setLoading(false)
     }
-  }, [status, appliedSearch])
+  }, [status, type, appliedSearch])
 
   useEffect(() => {
     loadData()
@@ -110,7 +117,7 @@ export default function TasksPage() {
   const today = istToday()
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-5xl mx-auto">
+    <div className="w-full p-4 md:p-6 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">✅ Tasks</h1>
@@ -155,16 +162,41 @@ export default function TasksPage() {
         ))}
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">Type</span>
+        <button
+          type="button"
+          onClick={() => setType("")}
+          className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+            type === "" ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white hover:bg-gray-50"
+          }`}
+        >
+          All types
+        </button>
+        {(Object.keys(TASK_TYPE_LABELS) as TaskType[]).map((ty) => (
+          <button
+            key={ty}
+            type="button"
+            onClick={() => setType(type === ty ? "" : ty)}
+            className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+              type === ty ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white hover:bg-gray-50"
+            }`}
+          >
+            {TASK_TYPE_EMOJI[ty]} {TASK_TYPE_LABELS[ty]} <span className="opacity-70">({typeCounts[ty] ?? 0})</span>
+          </button>
+        ))}
+      </div>
+
       {loading ? (
         <div className="flex justify-center py-16">
           <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
         </div>
       ) : tasks.length === 0 ? (
         <div className="py-16 text-center text-gray-400 font-semibold">
-          No {TASK_STATUS_LABELS[status].toLowerCase()} tasks{appliedSearch ? ` for "${appliedSearch}"` : ""}.
+          No {TASK_STATUS_LABELS[status].toLowerCase()} tasks{type ? ` of type "${TASK_TYPE_LABELS[type]}"` : ""}{appliedSearch ? ` for "${appliedSearch}"` : ""}.
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
           {tasks.map((t) => {
             const dueDay = t.dueDate ? istDay(t.dueDate) : null
             const overdue = !!dueDay && dueDay < today && (t.status === "PENDING" || t.status === "IN_PROGRESS")
@@ -255,22 +287,44 @@ export default function TasksPage() {
                   </div>
 
                   {t.scope === "KURTI" && t.kurtiCodes.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {t.kurtiCodes.map((code) =>
-                        t.category ? (
+                    <div className="flex flex-wrap gap-2">
+                      {t.kurtiCodes.map((code) => {
+                        const img = images[code.toUpperCase()]
+                        const tile = (
+                          <>
+                            {img ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={img}
+                                alt={code}
+                                loading="lazy"
+                                className="h-16 w-12 rounded object-cover bg-gray-100"
+                              />
+                            ) : (
+                              <div className="flex h-16 w-12 items-center justify-center rounded bg-gray-100 text-[10px] text-gray-400">
+                                No photo
+                              </div>
+                            )}
+                            <span className="text-xs font-semibold">{code}</span>
+                          </>
+                        )
+                        return t.category ? (
                           <Link
                             key={code}
                             href={kurtiLink(t.category, code)}
-                            className="rounded-md bg-gray-100 px-2 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                            className="flex flex-col items-center gap-1 rounded-md border border-gray-200 bg-white p-1 text-blue-700 hover:border-blue-300 hover:bg-blue-50"
                           >
-                            {code}
+                            {tile}
                           </Link>
                         ) : (
-                          <span key={code} className="rounded-md bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">
-                            {code}
-                          </span>
+                          <div
+                            key={code}
+                            className="flex flex-col items-center gap-1 rounded-md border border-gray-200 bg-white p-1 text-gray-700"
+                          >
+                            {tile}
+                          </div>
                         )
-                      )}
+                      })}
                     </div>
                   )}
 

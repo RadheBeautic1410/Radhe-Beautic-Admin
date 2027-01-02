@@ -441,7 +441,34 @@ const KurtiUpdate: React.FC<KurtiUpdateProps> = ({ data, onKurtiUpdate }) => {
     }
   };
 
+  // Moving to another category asks for the new code's prices first.
+  const [movePriceOpen, setMovePriceOpen] = useState(false);
+  const [moveSelling, setMoveSelling] = useState("");
+  const [moveActual, setMoveActual] = useState("");
+  const [moveCustomer, setMoveCustomer] = useState("");
+  const targetCategory = allCategory.find(
+    (c: any) => String(c.name).toLowerCase() === String(changedCategory).toLowerCase()
+  );
+  const positive = (v: any) => (Number(v) > 0 ? String(v) : "");
+
+  const openMovePriceDialog = () => {
+    if (!changedCategory || String(changedCategory).toLowerCase() === data?.category?.toLowerCase()) {
+      toast.error("Select a different category to move to");
+      return;
+    }
+    // Selling and customer prices follow the new category; the actual
+    // (purchase) price belongs to the kurti, so it keeps its own.
+    setMoveSelling(positive(targetCategory?.sellingPrice) || positive(data?.sellingPrice));
+    setMoveCustomer(positive(targetCategory?.customerPrice) || positive(data?.customerPrice));
+    setMoveActual(positive(data?.actualPrice) || positive(targetCategory?.actualPrice));
+    setMovePriceOpen(true);
+  };
+
   const handleCategoryChange = async () => {
+    if (!(Number(moveSelling) > 0) || !(Number(moveActual) > 0)) {
+      toast.error("Enter the selling price and the actual price");
+      return;
+    }
     const generated = await CodeGenerator();
     if (!generated || !generated.code) {
       return;
@@ -458,12 +485,18 @@ const KurtiUpdate: React.FC<KurtiUpdateProps> = ({ data, onKurtiUpdate }) => {
         selectedSizes: selectedSizes,
         isPartialMove: isPartialMove,
         bigPrice: bigPrice,
+        prices: {
+          sellingPrice: moveSelling,
+          actualPrice: moveActual,
+          customerPrice: moveCustomer,
+        },
       })
         .then((res: any) => {
           if (res.error) {
             toast.error(res.error);
           }
           if (res.success) {
+            setMovePriceOpen(false);
             toast.success(res.success);
             router.replace(
               `/catalogue/${res.category}/${res.code.toLowerCase()}`
@@ -945,7 +978,7 @@ const KurtiUpdate: React.FC<KurtiUpdateProps> = ({ data, onKurtiUpdate }) => {
                   <div className="pt-3 border-t border-gray-100 flex justify-end">
                     <Button
                       type="button"
-                      onClick={handleCategoryChange}
+                      onClick={openMovePriceDialog}
                       disabled={isPending}
                       className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs h-9 px-4 rounded-lg shadow-sm"
                     >
@@ -954,6 +987,81 @@ const KurtiUpdate: React.FC<KurtiUpdateProps> = ({ data, onKurtiUpdate }) => {
                   </div>
                 </CardContent>
               </Card>
+
+              <Dialog open={movePriceOpen} onOpenChange={(o) => !isPending && setMovePriceOpen(o)}>
+                <DialogContent className="sm:max-w-[460px] bg-white">
+                  <DialogHeader>
+                    <DialogTitle>Update price for the move</DialogTitle>
+                    <DialogDescription>
+                      {data?.code?.toUpperCase()} ({data?.category?.toUpperCase()}) →{" "}
+                      {String(targetCategory?.name || changedCategory).toUpperCase()}
+                      {selectedSizes.length > 0 && selectedSizes.length < allSizes.length
+                        ? ` · sizes ${selectedSizes.map((s) => s.size).join(", ")}`
+                        : " · all sizes"}
+                      . These prices go on the new code.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-3">
+                    {[
+                      {
+                        label: "Selling Price (Reseller)",
+                        value: moveSelling,
+                        set: setMoveSelling,
+                        current: data?.sellingPrice,
+                        cat: targetCategory?.sellingPrice,
+                      },
+                      {
+                        label: "Actual Purchase Price",
+                        value: moveActual,
+                        set: setMoveActual,
+                        current: data?.actualPrice,
+                        cat: targetCategory?.actualPrice,
+                      },
+                      {
+                        label: "Customer Price (optional)",
+                        value: moveCustomer,
+                        set: setMoveCustomer,
+                        current: data?.customerPrice,
+                        cat: targetCategory?.customerPrice,
+                      },
+                    ].map((f) => (
+                      <div key={f.label}>
+                        <label className="text-xs font-bold text-gray-600 block mb-1">{f.label}</label>
+                        <Input
+                          type="number"
+                          min="0"
+                          value={f.value}
+                          onChange={(e) => f.set(e.target.value)}
+                          className="border-gray-300 bg-white"
+                        />
+                        <p className="mt-1 text-[11px] text-gray-500">
+                          Now: {Number(f.current) > 0 ? `₹${f.current}` : "—"} · New category:{" "}
+                          {Number(f.cat) > 0 ? `₹${f.cat}` : "—"}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <DialogFooter className="gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isPending}
+                      onClick={() => setMovePriceOpen(false)}
+                    >
+                      Back
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={handleCategoryChange}
+                      disabled={isPending || generatorLoader}
+                      className="bg-blue-600 hover:bg-blue-700 text-white"
+                    >
+                      {(isPending || generatorLoader) && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+                      Move & save prices
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
 
           </div>
         </div>

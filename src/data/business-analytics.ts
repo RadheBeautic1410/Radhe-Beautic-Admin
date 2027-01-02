@@ -272,8 +272,7 @@ export const getStock = async (from: string, to: string, canSeeProfit: boolean) 
       return { code: k.code, image: k.image, remaining: k.total, sold30: sold, coverDays: round1((k.total / sold) * 30) };
     })
     .filter((k) => k.coverDays <= LOW_STOCK_COVER_DAYS)
-    .sort((a, b) => a.coverDays - b.coverDays)
-    .slice(0, 20);
+    .sort((a, b) => a.coverDays - b.coverDays);
 
   // Stock added in the last 60 days is not "dead" yet, whatever it has sold.
   const recentlyAdded = new Set(
@@ -333,14 +332,13 @@ export const getStock = async (from: string, to: string, canSeeProfit: boolean) 
       pieces: dead.reduce((sum, k) => sum + k.pieces, 0),
       ...(canSeeProfit ? { costValue: dead.reduce((sum, k) => sum + k.costValue, 0) } : {}),
       sellValue: dead.reduce((sum, k) => sum + k.sellValue, 0),
-      top: dead.slice(0, 20).map(stripCost),
+      // The whole list: the page splits it into pages.
+      top: dead.map(stripCost),
     },
     godownNotOnFloor: {
       designs: pendingFloor.length,
       pieces: pendingFloor.reduce((sum, k) => sum + k.godownNotOnFloor, 0),
-      top: pendingFloor
-        .slice(0, 20)
-        .map((k) => ({ code: k.code, image: k.image, pieces: k.godownNotOnFloor })),
+      top: pendingFloor.map((k) => ({ code: k.code, image: k.image, pieces: k.godownNotOnFloor })),
     },
     added: { pieces: addedPieces, byParty: toList(addedByParty).slice(0, 15), byLocation: toList(addedByLocation) },
   };

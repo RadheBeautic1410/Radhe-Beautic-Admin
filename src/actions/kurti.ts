@@ -406,6 +406,27 @@ export const categoryChange = async (data: any) => {
   if (denied) return { error: denied.error };
   const { code, newCode, category, selectedSizes, isPartialMove, bigPrice } =
     data;
+  // Optional new prices for the moved kurti, asked for in the move dialog.
+  const toPrice = (v: unknown) => {
+    if (v === undefined || v === null || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : NaN;
+  };
+  const newPrices = data?.prices
+    ? {
+        sellingPrice: toPrice(data.prices.sellingPrice),
+        actualPrice: toPrice(data.prices.actualPrice),
+        customerPrice: toPrice(data.prices.customerPrice),
+      }
+    : null;
+  if (newPrices) {
+    if (Object.values(newPrices).some((n) => Number.isNaN(n))) {
+      return { error: "Prices must be numbers of 0 or more" };
+    }
+    if (!newPrices.sellingPrice || !newPrices.actualPrice) {
+      return { error: "Enter the selling price and the actual price" };
+    }
+  }
   const currTime = await getCurrTime();
   const movedBy = (await currentUser())?.name || null;
 
@@ -508,6 +529,30 @@ export const categoryChange = async (data: any) => {
         targetBigPrice = bigPrice;
       }
 
+      // New prices for the moved kurti get their own Prices row: the old one
+      // stays with the old code (and its past sales) on a partial move.
+      let priceFields: Record<string, any> = {};
+      if (newPrices) {
+        const selling = Math.round(newPrices.sellingPrice as number);
+        const actual = Math.round(newPrices.actualPrice as number);
+        const priceRow = await transaction.prices.create({
+          data: {
+            sellingPrice1: selling,
+            sellingPrice2: selling,
+            sellingPrice3: selling,
+            actualPrice1: actual,
+            actualPrice2: actual,
+            actualPrice3: actual,
+          },
+        });
+        priceFields = {
+          sellingPrice: String(selling),
+          actualPrice: String(actual),
+          pricesId: priceRow.id,
+          ...(newPrices.customerPrice != null ? { customerPrice: newPrices.customerPrice } : {}),
+        };
+      }
+
       let newKurti;
       // Moved pieces get re-labelled with the new code, so they all go to the
       // godown and are scanned onto the new category's floor from /godown.
@@ -564,6 +609,7 @@ export const categoryChange = async (data: any) => {
           countOfPiece: pieces(movedRows),
           bigPrice: targetBigPrice,
           lastUpdatedTime: currTime,
+          ...priceFields,
         };
 
         delete (newKurtiData as any)?.id;
@@ -602,6 +648,7 @@ export const categoryChange = async (data: any) => {
           sizes: movedRows.map(sendAllToGodown),
           bigPrice: targetBigPrice,
           lastUpdatedTime: currTime,
+          ...priceFields,
         };
 
         delete (newKurtiData as any)?.id;

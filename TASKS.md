@@ -22,6 +22,9 @@ A task only **describes** the work. Marking it done does not change prices, cate
 ## Working the list (`/tasks`)
 
 - Tabs: **Pending, In progress, Done, Cancelled**, each with a count. Search by kurti code, category or `#no`.
+- **Type** chips (All types, Move to another category, Change price, …) filter the list; each chip shows its count in the current tab, and the tab counts follow the chosen type.
+- The page uses the full width; on wide screens tasks show in two columns.
+- Kurti tasks show each code as a small photo tile (first visible image) linking to the kurti page; "No photo" if it has none.
 - Open tasks are sorted urgent first, then by nearest due date, then oldest. Overdue tasks get a red tag.
 - Category and code chips link to the catalogue pages.
 - **Start** (Pending → In progress), **Put back** (In progress → Pending), **Mark done** (with an optional note, e.g. "returned in slip #42"): need `tasks.updateStatus`.
@@ -49,4 +52,5 @@ The schema gains a new `Task` model and a `TaskStatusChange` type in `prisma/sch
 ## Status
 
 - 2026-12-09: first version: create from the catalogue (category menu, kurti card menu, bulk selection) and the `/tasks` list with status flow and history.
+- 2026-12-22: type filter, full-width two-column layout, small kurti photos on kurti tasks.
 - Not built yet: a one-click "Apply" for price and category tasks, a pending count badge on the sidebar or catalogue rows, and WhatsApp alerts for urgent tasks.
